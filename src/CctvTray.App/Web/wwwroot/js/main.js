@@ -6,11 +6,25 @@ import { diffCameras } from './camera-diff.js';
 import { applyAppearance } from './appearance.js';
 import { sharedNoise } from './noise.js';
 import { createTile } from './tile.js';
+import { initialView, reduceView } from './view-state.js';
+import { createContextMenu, menuItems } from './context-menu.js';
 
 const Hls = globalThis.Hls;
 const noise = sharedNoise();
+const screen = document.getElementById('screen');
 const grid = document.getElementById('grid');
 const empty = document.getElementById('empty');
+const bezel = document.getElementById('bezel');
+const audioButton = document.getElementById('audio');
+
+const BEZEL_IDLE_MS = 3000;
+const GLITCH_MS = 300;
+const DOUBLE_CLICK_GUARD_MS = 500;
+
+let view = initialView();
+let viewEnteredAt = 0;
+let glitchTimer = null;
+let bezelTimer = null;
 
 /** @type {Map<number, ReturnType<typeof createTile>>} Kacheln nach Kanal */
 let tiles = new Map();
@@ -50,6 +64,54 @@ function renderGrid() {
   grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
   // Vorhandene Kachel-Elemente werden in derselben Aufgabe verschoben, ihre Videos laufen weiter.
   grid.replaceChildren(...cells.map((channel) => tiles.get(channel)?.element ?? noCameraCell()));
+  renderView();
+}
+
+/** Kanäle mit Kamera im Raster (1–9). */
+function channels() {
+  return [...tiles.keys()];
+}
+
+function renderView() {
+  const single = view.mode === 'single';
+  grid.classList.toggle('single', single);
+  document.body.classList.toggle('view-single', single);
+  for (const [channel, tile] of tiles) {
+    const focused = single && channel === view.focusedChannel;
+    tile.element.classList.toggle('focused', focused);
+    tile.setAudio(focused && view.audioOn);
+  }
+  audioButton.setAttribute('aria-pressed', String(view.audioOn));
+}
+
+function glitch() {
+  if (!document.body.classList.contains('fx-glitch')) return;
+  grid.classList.remove('glitch');
+  // Reflow startet die Animation bei schnellem Wechsel neu.
+  void grid.offsetWidth;
+  grid.classList.add('glitch');
+  clearTimeout(glitchTimer);
+  glitchTimer = setTimeout(() => grid.classList.remove('glitch'), GLITCH_MS);
+}
+
+/**
+ * Wendet ein Ansichtsereignis an (view-state.js) und setzt das Ergebnis im DOM um.
+ * @param {{type: string, channel?: number, direction?: 1 | -1}} event
+ */
+function viewEvent(event) {
+  const previous = view;
+  view = reduceView(view, { ...event, channels: channels() });
+  if (view === previous) return;
+  const switched = view.mode !== previous.mode || view.focusedChannel !== previous.focusedChannel;
+  if (switched) {
+    viewEnteredAt = performance.now();
+    glitch();
+    send('log', { level: 'info', message: `monitor: view ${view.mode}${view.mode === 'single' ? ` ${view.focusedChannel}` : ''}` });
+  }
+  if (view.audioOn !== previous.audioOn) {
+    send('log', { level: 'info', message: `monitor: audio ${view.audioOn ? 'on' : 'off'}` });
+  }
+  renderView();
 }
 
 function tick() {
@@ -93,6 +155,7 @@ function applyConfig(message) {
     if (running) tile.start();
   }
   tiles = next;
+  view = reduceView(view, { type: 'channels', channels: channels() });
   renderGrid();
   send('log', {
     level: 'info',
@@ -116,6 +179,10 @@ on('visibility', (message) => {
   visible = message.visible !== false;
   noise.setVisible(visible);
   updateClock();
+  if (!visible) {
+    menu.close();
+    viewEvent({ type: 'hidden' });
+  }
 });
 
 on('network.resume', () => {
@@ -124,12 +191,75 @@ on('network.resume', () => {
 
 document.getElementById('manage').addEventListener('click', () => send('cameras.manage'));
 
-document.addEventListener('keydown', (event) => {
-  // Esc schließt das Flyout im Raster; die Einzelansicht fängt Esc später selbst ab (contracts/ui-contract.md).
-  if (event.key === 'Escape' && !event.defaultPrevented) {
-    send('flyout.close');
-  }
+const menu = createContextMenu(screen, (action, channel) => {
+  if (action === 'single') viewEvent({ type: 'select', channel });
+  else if (action === 'audio') viewEvent({ type: 'toggleAudio' });
+  else if (action === 'sequencer') viewEvent({ type: 'toggleSequencer' });
+  else if (action === 'grid') viewEvent({ type: 'back' });
 });
+
+/** @param {EventTarget | null} target */
+function channelOf(target) {
+  const tile = target instanceof Element ? target.closest('.tile') : null;
+  return tile ? Number(tile.dataset.channel) : null;
+}
+
+grid.addEventListener('click', (event) => {
+  const channel = channelOf(event.target);
+  if (view.mode === 'grid' && channel !== null) viewEvent({ type: 'select', channel });
+});
+
+grid.addEventListener('dblclick', () => {
+  // Der Doppelklick, dessen erster Klick die Einzelansicht geöffnet hat, führt nicht gleich zurück.
+  if (view.mode === 'single' && performance.now() - viewEnteredAt > DOUBLE_CLICK_GUARD_MS) viewEvent({ type: 'back' });
+});
+
+grid.addEventListener('contextmenu', (event) => {
+  event.preventDefault();
+  const channel = channelOf(event.target);
+  if (channel === null) return;
+  menu.open(event.clientX, event.clientY, channel, menuItems(view));
+});
+
+document.getElementById('pin').addEventListener('click', () => send('pin.toggle'));
+document.getElementById('settings').addEventListener('click', () => send('settings.open'));
+audioButton.addEventListener('click', () => viewEvent({ type: 'toggleAudio' }));
+
+document.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+  const single = view.mode === 'single';
+  if (event.key === 'Escape') {
+    // Esc führt aus der Einzelansicht zurück und schließt im Raster das Flyout (contracts/ui-contract.md).
+    if (single) viewEvent({ type: 'back' });
+    else send('flyout.close');
+  } else if (/^[1-9]$/.test(event.key)) {
+    viewEvent({ type: 'select', channel: Number(event.key) });
+  } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+    viewEvent({ type: 'step', direction: event.key === 'ArrowRight' ? 1 : -1 });
+  } else if (event.key === 'Enter') {
+    if (event.target instanceof HTMLButtonElement) return;
+    viewEvent({ type: 'enter' });
+  } else if (event.key === 'm' || event.key === 'M') {
+    viewEvent({ type: 'toggleAudio' });
+  } else {
+    // S (Sequencer) und P (Snapshot) folgen mit eigenen Tickets.
+    return;
+  }
+  event.preventDefault();
+});
+
+function showBezel() {
+  bezel.classList.remove('idle');
+  clearTimeout(bezelTimer);
+  bezelTimer = setTimeout(() => bezel.classList.add('idle'), BEZEL_IDLE_MS);
+}
+
+document.addEventListener('mousemove', showBezel);
+document.addEventListener('mouseleave', () => {
+  clearTimeout(bezelTimer);
+  bezel.classList.add('idle');
+});
+showBezel();
 
 window.addEventListener('online', () => {
   for (const tile of tiles.values()) tile.retryNow();
