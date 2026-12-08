@@ -5,6 +5,12 @@ Transport: `CoreWebView2.PostWebMessageAsJson` (Host → Web) und
 `v: 1` und `type`. Unbekannte `type`-Werte werden geloggt und ignoriert, nie mit einer Exception
 beantwortet. Der Host verarbeitet nur Nachrichten mit `Source` `https://app.cctv.invalid/…` (R14).
 
+Die Payload-Felder stehen flach neben `v` und `type`, etwa
+`{"type":"tile.state","v":1,"channel":2,"cameraId":"…","state":"live"}`. Nachrichten mit anderem
+`v`, ohne `type` oder mit ungültigen Feldern werden wie unbekannte geloggt und ignoriert.
+Umsetzung: Nachrichten-Records und `BridgeProtocol` in `CctvTray.Core.Bridge`, `BridgeDispatcher`
+(App) pro WebView, in JS `send(type, payload)` / `on(type, handler)` aus `js/bridge.js`.
+
 Seite: `https://app.cctv.invalid/monitor.html` (Flyout). Der Discovery-Dialog verwendet
 `preview.html` mit einer Teilmenge (`config`, `streams.start`, `streams.stop`, `tile.state`).
 

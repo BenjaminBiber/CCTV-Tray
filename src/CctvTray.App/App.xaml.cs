@@ -1,6 +1,10 @@
 using System.Windows;
 using System.Windows.Threading;
 using CctvTray.App.Tray;
+#if DEBUG
+using CctvTray.App.Web;
+using Microsoft.Extensions.DependencyInjection;
+#endif
 using Microsoft.Extensions.Logging;
 
 namespace CctvTray.App;
@@ -12,16 +16,19 @@ public partial class App : Application
 {
     private readonly ILogger<App> _logger;
     private readonly TrayIconService _tray;
+    private readonly IServiceProvider _services;
 
     /// <summary>
     /// Erzeugt die Anwendung mit ihren Diensten.
     /// </summary>
     /// <param name="logger">Logger der Anwendung.</param>
     /// <param name="tray">Tray-Icon-Dienst.</param>
-    public App(ILogger<App> logger, TrayIconService tray)
+    /// <param name="services">Dienste für später erzeugte Fenster und Prüfungen.</param>
+    public App(ILogger<App> logger, TrayIconService tray, IServiceProvider services)
     {
         _logger = logger;
         _tray = tray;
+        _services = services;
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         DispatcherUnhandledException += OnDispatcherUnhandledException;
     }
@@ -40,6 +47,11 @@ public partial class App : Application
         if (e.Args.Contains("--selftest-crash"))
         {
             Dispatcher.BeginInvoke(() => throw new InvalidOperationException("Selbsttest: absichtliche Ausnahme im Dispatcher"));
+        }
+
+        if (e.Args.Contains(DevProxyCheck.Argument))
+        {
+            _ = _services.GetRequiredService<DevProxyCheck>().RunAsync(this);
         }
 #endif
     }
