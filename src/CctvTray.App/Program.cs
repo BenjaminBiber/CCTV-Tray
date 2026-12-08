@@ -7,6 +7,7 @@ using CctvTray.App.Streaming;
 using CctvTray.App.Tray;
 using CctvTray.App.Updates;
 using CctvTray.App.Web;
+using CctvTray.Core.Motion;
 using CctvTray.Core.Playback;
 using CctvTray.Core.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -71,7 +72,11 @@ public static class Program
             builder.Services.AddSingleton(_ => new SettingsStore());
             builder.Services.AddSingleton<TrayIconService>();
             builder.Services.AddSingleton<ProxyWhitelist>();
-            builder.Services.AddSingleton(sp => new StreamProxy(sp.GetRequiredService<ProxyWhitelist>()));
+            builder.Services.AddSingleton(sp => new SegmentCache(sp.GetRequiredService<TimeProvider>()));
+            builder.Services.AddSingleton(sp => new StreamProxy(sp.GetRequiredService<ProxyWhitelist>())
+            {
+                SegmentCache = sp.GetRequiredService<SegmentCache>(),
+            });
             builder.Services.AddSingleton<StreamProxyHandler>();
             builder.Services.AddSingleton<WebViewHost>();
             builder.Services.AddSingleton<SnapshotService>();

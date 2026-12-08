@@ -30,6 +30,7 @@ geladen. Das gilt nur, wenn die WebView dieselbe Variante spielt; sonst lädt si
   - Bei Lücken in der Sequenz meldet er `Discontinuity`.
   - Fehler laufen über den vorhandenen Backoff von `StreamLifecycle`.
   - Der Parser ist rein und mit Fixture-Playlists getestet.
+  - Segment-Cache: `StreamProxy.SegmentCache` beantwortet GET ohne `Range` auf Nicht-Playlist-URLs (nach der Whitelist-Prüfung) mit dem gespeicherten Content-Type; der Fetcher selbst umgeht ihn per `X-Cctv-Bypass-Cache`. Treffer loggt der Handler als `proxy cache hit`.
 - **Dekodierung**: ein langlaufender ffmpeg-Prozess pro Kamera, im vorhandenen `JobObject`, Start/Stopp wie `FfmpegProcess`:
 
   ```text
