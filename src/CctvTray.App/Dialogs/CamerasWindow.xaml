@@ -1,0 +1,81 @@
+<Window x:Class="CctvTray.App.Dialogs.CamerasWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Kameras verwalten – CCTV Tray"
+        AutomationProperties.AutomationId="CamerasWindow"
+        Style="{StaticResource Retro.Window}"
+        Width="620"
+        Height="480"
+        MinWidth="480"
+        MinHeight="360"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <Style x:Key="SideButton" TargetType="Button">
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="MinWidth" Value="150" />
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="20">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Retro.Heading}" Text="KAMERAS" />
+        <TextBlock DockPanel.Dock="Top" Text="{Binding LockMessage}" Foreground="#FFFF6666" TextWrapping="Wrap"
+                   Margin="0,0,0,8" AutomationProperties.AutomationId="LockMessage">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsLocked}" Value="False">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Speichern" IsDefault="True" Command="{Binding SaveCommand}" IsEnabled="{Binding IsEditable}"
+                    Margin="0,0,8,0" AutomationProperties.AutomationId="SaveButton" />
+            <Button Content="Abbrechen" IsCancel="True" AutomationProperties.AutomationId="CancelButton" />
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Errors}" Foreground="#FFFF6666" TextWrapping="Wrap"
+                   AutomationProperties.AutomationId="CamerasErrors" />
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding GridHint}" Foreground="{StaticResource Retro.Accent}"
+                   TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.AutomationId="GridHint" />
+        <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0" IsEnabled="{Binding IsEditable}">
+            <Button Content="Hinzufügen…" Click="OnAdd" Style="{StaticResource SideButton}"
+                    AutomationProperties.AutomationId="AddButton" />
+            <Button Content="Bearbeiten…" Click="OnEdit" Style="{StaticResource SideButton}"
+                    AutomationProperties.AutomationId="EditButton" />
+            <Button Content="Löschen" Command="{Binding DeleteCommand}" Style="{StaticResource SideButton}"
+                    AutomationProperties.AutomationId="DeleteButton" />
+            <Button Content="Auf" Command="{Binding MoveUpCommand}" Style="{StaticResource SideButton}"
+                    AutomationProperties.AutomationId="MoveUpButton" />
+            <Button Content="Ab" Command="{Binding MoveDownCommand}" Style="{StaticResource SideButton}"
+                    AutomationProperties.AutomationId="MoveDownButton" />
+            <Button Content="Von Webseite erkennen…" IsEnabled="False" Style="{StaticResource SideButton}"
+                    ToolTipService.ShowOnDisabled="True" ToolTip="Die Erkennung aus einer Webseite folgt in einer späteren Version."
+                    AutomationProperties.AutomationId="DiscoverButton" />
+        </StackPanel>
+        <ListView x:Name="List" ItemsSource="{Binding Rows}" SelectedIndex="{Binding SelectedIndex}"
+                  IsEnabled="{Binding IsEditable}" MouseDoubleClick="OnEdit"
+                  AutomationProperties.AutomationId="CameraList">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="Kanal" Width="60">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Channel}" AutomationProperties.AutomationId="Channel" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="Aktiv" Width="50">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding Enabled}" AutomationProperties.AutomationId="EnabledToggle" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="Name" Width="180" DisplayMemberBinding="{Binding Name}" />
+                    <GridViewColumn Header="Status" Width="110" DisplayMemberBinding="{Binding Status}" />
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </DockPanel>
+</Window>
