@@ -68,7 +68,8 @@ public sealed class BridgeDispatcher
 
     private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
-        if (!e.Source.StartsWith(WebViewHost.AppOrigin, StringComparison.OrdinalIgnoreCase))
+        // Ursprung vollständig prüfen (Schema, Host, Standard-Port) statt nur per Präfix.
+        if (!WebViewHost.IsAppUri(e.Source))
         {
             _logger.LogWarning("Bridge: Nachricht von fremder Quelle {Source} verworfen", e.Source);
             return;
