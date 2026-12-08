@@ -45,6 +45,20 @@
       },
       "default": {}
     },
+    "stream": {
+      "type": "object",
+      "description": "Senden der eigenen Webcam (specs/002-eigener-stream); optional, fehlende Felder haben Standardwerte",
+      "additionalProperties": false,
+      "properties": {
+        "videoDevice": { "type": ["string", "null"], "minLength": 1, "description": "DirectShow-Name der Webcam; null = nicht gewählt", "default": null },
+        "audioDevice": { "type": ["string", "null"], "minLength": 1, "description": "DirectShow-Name des Mikrofons; null = kein Ton", "default": null },
+        "quality": { "enum": ["480p", "720p", "1080p"], "default": "720p" },
+        "port": { "type": "integer", "minimum": 1024, "maximum": 65535, "default": 47110 },
+        "token": { "type": ["string", "null"], "pattern": "^[A-Za-z0-9_-]{22,}$", "description": "Base64url ohne Padding; null = wird beim ersten Senden erzeugt", "default": null },
+        "bindAddress": { "type": ["string", "null"], "format": "ipv4", "description": "bevorzugte LAN-IPv4; null = automatisch", "default": null }
+      },
+      "default": {}
+    },
     "hotkey": {
       "type": "string",
       "description": "z. B. \"Ctrl+Alt+K\"; leerer String = kein Hotkey",

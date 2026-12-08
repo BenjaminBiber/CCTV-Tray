@@ -4,6 +4,7 @@ using CctvTray.App.Dialogs;
 using CctvTray.App.Discovery;
 using CctvTray.App.Flyout;
 using CctvTray.App.Platform;
+using CctvTray.App.Streaming;
 using CctvTray.App.Tray;
 using CctvTray.App.Updates;
 using CctvTray.Core.Playback;
@@ -184,6 +185,11 @@ public partial class App : Application
         if (e.Args.Contains(DevProxyCheck.Argument))
         {
             _ = _services.GetRequiredService<DevProxyCheck>().RunAsync(this);
+        }
+
+        if (e.Args.Contains(DevListDevices.Argument))
+        {
+            _ = _services.GetRequiredService<DevListDevices>().RunAsync(this);
         }
 
         if (e.Args.Contains(DevMonitor.Argument))

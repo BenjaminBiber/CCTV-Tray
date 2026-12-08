@@ -32,6 +32,11 @@ public sealed class SettingsStoreTests : IDisposable
             ColorLook = ColorLook.PhosphorGreen, Osd = false, Scanlines = false, Curvature = false, Flicker = false,
         },
         Playback = new PlaybackSettings { GraceSeconds = 0, RetrySeconds = 5, StallSeconds = 60, SequencerSeconds = 3 },
+        Stream = new StreamSettings
+        {
+            VideoDevice = "HD Web Camera", AudioDevice = "Mikrofon (HD Web Camera)", Quality = StreamQuality.P1080,
+            Port = 50000, Token = "abcdefghijklmnopqrstuv", BindAddress = "192.168.1.20",
+        },
         Hotkey = "",
         SnapshotFolder = @"C:\Snaps",
         LastUpdateCheckUtc = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
@@ -50,6 +55,21 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(Json(original), Json(loaded));
         Assert.Contains("\"phosphorGreen\"", File.ReadAllText(FilePath));
         Assert.Contains("\"schemaVersion\": 2", File.ReadAllText(FilePath));
+        Assert.Contains("\"quality\": \"1080p\"", File.ReadAllText(FilePath));
+    }
+
+    [Fact]
+    public void FileWithoutStreamSection_GivesStreamDefaults()
+    {
+        File.WriteAllText(FilePath, """{ "schemaVersion": 2, "hotkey": "" }""");
+
+        var store = new SettingsStore(FilePath);
+        var loaded = store.Load();
+
+        Assert.False(store.IsFileInvalid);
+        Assert.Equal(new StreamSettings(), loaded.Stream);
+        Assert.Equal(StreamQuality.P720, loaded.Stream.Quality);
+        Assert.Equal(47110, loaded.Stream.Port);
     }
 
     [Fact]

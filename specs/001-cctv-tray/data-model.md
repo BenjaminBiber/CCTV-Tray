@@ -14,6 +14,7 @@ Gespeichert wird nur die Konfiguration (eine JSON-Datei, Schema:
 | `flyout` | `FlyoutSettings` | s. u. | | FR-006 |
 | `appearance` | `AppearanceSettings` | s. u. | | FR-023, FR-025 |
 | `playback` | `PlaybackSettings` | s. u. | | FR-014, FR-015, FR-040 |
+| `stream` | `StreamSettings` | s. u. | optional, fehlt er, gelten die Standardwerte (keine neue `schemaVersion`) | 002: FR-102, FR-104, FR-106 |
 | `hotkey` | string | `"Ctrl+Alt+K"` | parsebar (Modifier `Ctrl`/`Alt`/`Shift`/`Win` + Taste); `""` = aus | FR-043 |
 | `snapshotFolder` | string? | `null` (→ `Bilder\CCTV Tray`) | absoluter Pfad, falls gesetzt | FR-041 |
 | `lastUpdateCheckUtc` | DateTimeOffset? | `null` | | FR-044 |
@@ -63,6 +64,17 @@ Der Pin-Zustand wird nicht gespeichert (das Flyout startet immer abgepinnt; sieh
 | `retrySeconds` | int | `30` | 5–300 |
 | `stallSeconds` | int | `10` | 5–60 |
 | `sequencerSeconds` | int | `10` | 3–120 |
+
+### 5a. `StreamSettings` (specs/002-eigener-stream)
+
+| Feld | Typ | Standard | Regeln |
+|---|---|---|---|
+| `videoDevice` | string? | `null` (nicht gewählt) | DirectShow-Name der Webcam; nicht leer, falls gesetzt |
+| `audioDevice` | string? | `null` (kein Ton) | DirectShow-Name des Mikrofons; nicht leer, falls gesetzt |
+| `quality` | enum `480p` \| `720p` \| `1080p` | `720p` | jeweils 15 fps |
+| `port` | int | `47110` | 1024–65535 |
+| `token` | string? | `null` (wird beim ersten Senden erzeugt) | Base64url ohne Padding, ≥ 22 Zeichen |
+| `bindAddress` | string? | `null` (automatisch) | IPv4-Adresse in Punktschreibweise |
 
 ## 6. Laufzeitzustände
 
