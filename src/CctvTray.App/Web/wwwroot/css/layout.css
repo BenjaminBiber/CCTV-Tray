@@ -141,6 +141,36 @@ body:not(.view-single) .single-only {
   cursor: pointer;
 }
 
+/* Google Material Icons, lokal gebündelt (vendor/VERSIONS.md) */
+@font-face {
+  font-family: "Material Icons";
+  font-style: normal;
+  font-weight: 400;
+  src: url("../fonts/MaterialIcons-Regular.ttf") format("truetype");
+  font-display: block;
+}
+
+.material-icons {
+  font-family: "Material Icons";
+  font-weight: normal;
+  font-style: normal;
+  font-size: 18px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  vertical-align: middle;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+}
+
+.bezel-button .material-icons {
+  pointer-events: none;
+}
+
 .bezel-button:hover:not(:disabled),
 .bezel-button:focus-visible {
   background: rgba(50, 50, 50, 0.9);
