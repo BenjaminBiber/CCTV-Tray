@@ -1,5 +1,6 @@
 using System.IO;
 using CctvTray.App.Flyout;
+using CctvTray.App.Platform;
 using CctvTray.App.Tray;
 using CctvTray.App.Web;
 using CctvTray.Core.Playback;
@@ -52,6 +53,7 @@ public static class Program
             builder.Services.AddSingleton<WebViewHost>();
             builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddSingleton<FlyoutController>();
+            builder.Services.AddSingleton<PowerEvents>();
 #if DEBUG
             builder.Services.AddTransient<DevProxyCheck>();
             builder.Services.AddTransient<DevMonitor>();

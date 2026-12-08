@@ -8,6 +8,9 @@ namespace CctvTray.Core.Bridge;
 /// </summary>
 public static class ConfigMessageFactory
 {
+    /// <summary>Höchstzahl der Kameras im Raster (3×3).</summary>
+    public const int MaxCameras = 9;
+
     /// <summary>
     /// Erzeugt die Nachricht.
     /// </summary>
@@ -18,6 +21,7 @@ public static class ConfigMessageFactory
         ArgumentNullException.ThrowIfNull(settings);
         var cameras = settings.Cameras
             .Where(camera => camera.Enabled)
+            .Take(MaxCameras)
             .Select((camera, index) => new BridgeCamera(index + 1, camera.Id, camera.Name, camera.StreamUrl))
             .ToList();
         return new ConfigMessage(cameras, settings.Appearance, settings.Playback);
