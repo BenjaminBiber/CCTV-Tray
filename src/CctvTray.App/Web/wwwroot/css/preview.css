@@ -1,0 +1,10 @@
+/* Vorschau im Kameradialog (preview.html): eine Kachel ohne OSD und CRT-Effekte. */
+
+.preview .tile {
+  width: 100%;
+  height: 100%;
+}
+
+.preview .osd {
+  display: none;
+}
