@@ -18,16 +18,15 @@ const grid = document.getElementById('grid');
 const empty = document.getElementById('empty');
 const bezel = document.getElementById('bezel');
 const audioButton = document.getElementById('audio');
+const audioIcon = audioButton.querySelector('.material-icons');
 const seqButton = document.getElementById('seq');
 const snapshotButton = document.getElementById('snapshot');
 
 const BEZEL_IDLE_MS = 3000;
-const GLITCH_MS = 300;
 const DOUBLE_CLICK_GUARD_MS = 500;
 
 let view = initialView();
 let viewEnteredAt = 0;
-let glitchTimer = null;
 let bezelTimer = null;
 
 /** @type {Map<number, ReturnType<typeof createTile>>} Kacheln nach Kanal */
@@ -97,6 +96,7 @@ function renderView() {
     tile.setSequencer(focused && view.sequencer);
   }
   audioButton.setAttribute('aria-pressed', String(view.audioOn));
+  audioIcon.textContent = view.audioOn ? 'volume_up' : 'volume_off';
   seqButton.setAttribute('aria-pressed', String(view.sequencer));
   updateSnapshotButton();
   if (view.sequencer) sequencer.start();
@@ -137,16 +137,6 @@ function onSnapshotReply(type, message) {
   tile?.notify(snapshotMessage(type), MESSAGE_MS, type === 'snapshot.saved');
 }
 
-function glitch() {
-  if (!document.body.classList.contains('fx-glitch')) return;
-  grid.classList.remove('glitch');
-  // Reflow startet die Animation bei schnellem Wechsel neu.
-  void grid.offsetWidth;
-  grid.classList.add('glitch');
-  clearTimeout(glitchTimer);
-  glitchTimer = setTimeout(() => grid.classList.remove('glitch'), GLITCH_MS);
-}
-
 /**
  * Wendet ein Ansichtsereignis an (view-state.js) und setzt das Ergebnis im DOM um.
  * @param {{type: string, channel?: number, direction?: 1 | -1}} event
@@ -158,7 +148,6 @@ function viewEvent(event) {
   const switched = view.mode !== previous.mode || view.focusedChannel !== previous.focusedChannel;
   if (switched) {
     viewEnteredAt = performance.now();
-    glitch();
     const channel = view.mode === 'single' ? ` channel=${view.focusedChannel}` : '';
     send('log', { level: 'info', message: `monitor: view ${view.mode}${channel}${view.sequencer ? ' (sequencer)' : ''}` });
   }
@@ -291,6 +280,7 @@ on('pin.state', (message) => {
   pinButton.setAttribute('aria-label', pinButton.title);
 });
 document.getElementById('settings').addEventListener('click', () => send('settings.open'));
+document.getElementById('close-single').addEventListener('click', () => viewEvent({ type: 'back' }));
 audioButton.addEventListener('click', () => viewEvent({ type: 'toggleAudio' }));
 seqButton.addEventListener('click', () => viewEvent({ type: 'toggleSequencer' }));
 snapshotButton.addEventListener('click', () => {

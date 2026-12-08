@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://cctv-tray.local/schemas/settings.v1.json",
-  "title": "CCTV Tray settings (schemaVersion 1)",
+  "title": "CCTV Tray settings (schemaVersion 2)",
   "description": "Datei: %AppData%\\CCTV Tray\\settings.json. Von Hand editierbar. Siehe data-model.md.",
   "type": "object",
   "required": ["schemaVersion"],
   "additionalProperties": false,
   "properties": {
-    "schemaVersion": { "const": 1 },
+    "schemaVersion": { "const": 2 },
     "cameras": {
       "type": "array",
       "maxItems": 32,
@@ -30,8 +30,7 @@
         "osd": { "type": "boolean", "default": true },
         "scanlines": { "type": "boolean", "default": true },
         "curvature": { "type": "boolean", "default": true },
-        "flicker": { "type": "boolean", "default": true },
-        "switchGlitch": { "type": "boolean", "default": true }
+        "flicker": { "type": "boolean", "default": true }
       },
       "default": {}
     },
@@ -79,7 +78,7 @@
   },
   "examples": [
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "cameras": [
         {
           "id": "6f1d2a3e-0c51-4b0e-9a8e-1f2b3c4d5e01",

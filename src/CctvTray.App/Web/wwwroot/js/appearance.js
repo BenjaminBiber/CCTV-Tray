@@ -4,12 +4,12 @@ const LOOKS = ['original', 'blackWhite', 'phosphorGreen'];
 
 /**
  * Liefert die `<body>`-Klassen zu den Darstellungseinstellungen; fehlende Felder gelten als Standard.
- * @param {{colorLook?: string, osd?: boolean, scanlines?: boolean, curvature?: boolean, flicker?: boolean, switchGlitch?: boolean}} [appearance]
+ * @param {{colorLook?: string, osd?: boolean, scanlines?: boolean, curvature?: boolean, flicker?: boolean}} [appearance]
  * @returns {string[]}
  */
 export function appearanceClasses(appearance = {}) {
   const {
-    colorLook = 'original', osd = true, scanlines = true, curvature = true, flicker = true, switchGlitch = true,
+    colorLook = 'original', osd = true, scanlines = true, curvature = true, flicker = true,
   } = appearance ?? {};
   const look = LOOKS.includes(colorLook) ? colorLook : 'original';
   return [
@@ -17,7 +17,6 @@ export function appearanceClasses(appearance = {}) {
     curvature && 'fx-curvature',
     flicker && 'fx-flicker',
     osd && 'fx-osd',
-    switchGlitch && 'fx-glitch',
     `look-${look}`,
   ].filter(Boolean);
 }

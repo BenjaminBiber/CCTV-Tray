@@ -19,7 +19,7 @@ mit Kanalnummer, Uhrzeit und Bildröhren-Charme. Fällt eine Kamera aus, gibt es
 
 - **Raster und Einzelansicht** – alle Kameras auf einen Blick, Klick oder Zifferntaste für Vollbild im Flyout.
 - **OSD wie im Wachraum** – `CAM 01 LOBBY`, Datum und Uhrzeit, `REC`-Punkt.
-- **CRT-Effekte** – Scanlines, Wölbung, Flimmern, Umschalt-Glitch; Farblook Original, Schwarzweiß oder Phosphor-Grün.
+- **CRT-Effekte** – Scanlines, Wölbung, Flimmern; Farblook Original, Schwarzweiß oder Phosphor-Grün.
 - **NO SIGNAL** – Rauschen statt schwarzem Bild, automatischer Neuversuch.
 - **Sequencer** – schaltet in der Einzelansicht reihum durch die Kanäle.
 - **Snapshot** – speichert das aktuelle Bild als PNG.
@@ -68,7 +68,7 @@ beschreibt das JSON-Schema [`settings.schema.json`](specs/001-cctv-tray/contract
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "cameras": [
     { "id": "6f1d2a3e-0c51-4b0e-9a8e-1f2b3c4d5e01", "name": "LOBBY",
       "streamUrl": "https://example.org/hls/cam1/index.m3u8", "enabled": true }

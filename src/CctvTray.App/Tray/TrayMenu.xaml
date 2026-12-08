@@ -16,7 +16,6 @@
         <MenuItem x:Name="ScanlinesItem" Header="Scanlines" IsCheckable="True" Click="OnEffect" />
         <MenuItem x:Name="CurvatureItem" Header="Wölbung &amp; Vignette" IsCheckable="True" Click="OnEffect" />
         <MenuItem x:Name="FlickerItem" Header="Flimmern" IsCheckable="True" Click="OnEffect" />
-        <MenuItem x:Name="SwitchGlitchItem" Header="Bildstörung beim Umschalten" IsCheckable="True" Click="OnEffect" />
     </MenuItem>
     <MenuItem x:Name="SettingsItem" Header="Einstellungen…" Click="OnSettings" />
     <MenuItem x:Name="AutostartItem" Header="Autostart mit Windows" IsCheckable="True" Click="OnAutostart" />
