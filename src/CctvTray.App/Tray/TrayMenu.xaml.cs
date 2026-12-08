@@ -38,6 +38,9 @@ public partial class TrayMenu
     /// <summary>„Konfiguration neu laden“.</summary>
     public event EventHandler? ReloadConfigRequested;
 
+    /// <summary>„Nach Updates suchen“.</summary>
+    public event EventHandler? UpdatesRequested;
+
     /// <summary>„Über CCTV Tray“.</summary>
     public event EventHandler? AboutRequested;
 
@@ -61,6 +64,8 @@ public partial class TrayMenu
     private void OnOpenConfig(object sender, RoutedEventArgs e) => OpenConfigRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnReloadConfig(object sender, RoutedEventArgs e) => ReloadConfigRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnUpdates(object sender, RoutedEventArgs e) => UpdatesRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnAbout(object sender, RoutedEventArgs e) => AboutRequested?.Invoke(this, EventArgs.Empty);
 
