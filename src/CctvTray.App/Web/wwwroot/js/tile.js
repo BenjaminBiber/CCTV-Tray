@@ -56,7 +56,10 @@ export function createTile(camera, deps) {
   const status = element('div', 'osd-status');
   status.append(element('div', 'osd-seq', 'SEQ'), element('div', 'osd-audio', 'AUDIO ON'));
   osd.append(label, clock, rec, status);
-  root.append(video, snow, overlay, osd);
+  const flash = element('div', 'tile-flash');
+  const notice = element('div', 'tile-notice');
+  root.append(video, snow, overlay, osd, flash, notice);
+  let noticeTimer = null;
 
   const log = (level, message) => send('log', { level, message: `${channelLabel(current.channel, current.name)}: ${message}` });
 
@@ -209,8 +212,29 @@ export function createTile(camera, deps) {
     setSequencer(on) {
       root.classList.toggle('seq-on', on);
     },
+    /** Video-Element für den Snapshot. */
+    get video() { return video; },
+    /**
+     * Zeigt eine Meldung im Bild, optional mit kurzem Blitz.
+     * @param {string} text
+     * @param {number} durationMs
+     * @param {boolean} [withFlash]
+     */
+    notify(text, durationMs, withFlash = false) {
+      notice.textContent = text;
+      root.classList.add('notice-on');
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => root.classList.remove('notice-on'), durationMs);
+      if (withFlash) {
+        flash.classList.remove('on');
+        // Reflow startet die Animation bei schnell aufeinanderfolgenden Snapshots neu.
+        void flash.offsetWidth;
+        flash.classList.add('on');
+      }
+    },
     /** Baut die Kachel ab, ohne `tile.state` zu senden. */
     dispose() {
+      clearTimeout(noticeTimer);
       if (hls) destroyHls();
       unsubscribeNoise?.();
       unsubscribeNoise = null;
