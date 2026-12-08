@@ -62,6 +62,23 @@ internal static partial class NativeMethods
     internal const uint SwpNoZOrder = 0x0004;
     internal const uint SwpNoActivate = 0x0010;
 
+    internal const int WmNcHitTest = 0x0084;
+    internal const int WmSizing = 0x0214;
+    internal const int WmExitSizeMove = 0x0232;
+    internal const int WmDpiChanged = 0x02E0;
+    internal const int HtLeft = 10;
+    internal const int HtTop = 12;
+    internal const int HtTopLeft = 13;
+    internal const int WmszLeft = 1;
+    internal const int WmszTop = 3;
+    internal const int WmszTopLeft = 4;
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint GetShellWindow();
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint MonitorFromWindow(nint hWnd, uint flags);
+
     [LibraryImport("shell32.dll")]
     internal static unsafe partial int Shell_NotifyIconGetRect(NotifyIconIdentifier* identifier, Rect* iconLocation);
 

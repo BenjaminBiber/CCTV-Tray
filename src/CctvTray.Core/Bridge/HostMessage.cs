@@ -12,6 +12,7 @@ namespace CctvTray.Core.Bridge;
 [JsonDerivedType(typeof(StreamsStopMessage), "streams.stop")]
 [JsonDerivedType(typeof(VisibilityMessage), "visibility")]
 [JsonDerivedType(typeof(NetworkResumeMessage), "network.resume")]
+[JsonDerivedType(typeof(PinStateMessage), "pin.state")]
 [JsonDerivedType(typeof(ViewToggleMessage), "view.toggle")]
 [JsonDerivedType(typeof(SnapshotSavedMessage), "snapshot.saved")]
 [JsonDerivedType(typeof(SnapshotFailedMessage), "snapshot.failed")]

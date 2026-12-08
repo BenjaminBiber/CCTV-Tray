@@ -110,8 +110,43 @@ public partial class App : Application
         {
             _ = _services.GetRequiredService<DevToggleTest>().RunAsync(this, e.Args);
         }
+
+        var resizeIndex = Array.IndexOf(e.Args, DevResizeArgument);
+        if (resizeIndex >= 0 && resizeIndex + 1 < e.Args.Length
+            && double.TryParse(e.Args[resizeIndex + 1], System.Globalization.CultureInfo.InvariantCulture, out var widthDip))
+        {
+            _ = DevResizeAsync(widthDip, e.Args.Contains(DevPinArgument));
+        }
 #endif
     }
+
+#if DEBUG
+    /// <summary>Debug-Argument <c>--dev-resize &lt;dip&gt;</c>: öffnet das Flyout, skaliert es wie beim Ziehen und beendet die App.</summary>
+    public const string DevResizeArgument = "--dev-resize";
+
+    /// <summary>Debug-Argument zu <c>--dev-resize</c>: pinnt vorher an und prüft Topmost bei Fokusverlust.</summary>
+    public const string DevPinArgument = "--dev-pin";
+
+    private async Task DevResizeAsync(double widthDip, bool pin)
+    {
+        await Dispatcher.InvokeAsync(_flyout.Show, DispatcherPriority.ApplicationIdle);
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        if (pin)
+        {
+            _flyout.TogglePin();
+            _logger.LogInformation("dev-resize: Fokus an den Desktop abgeben");
+            NativeMethods.SetForegroundWindow(NativeMethods.GetShellWindow());
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            _logger.LogInformation("dev-resize: nach Fokusverlust sichtbar = {Visible}, angepinnt = {Pinned}", _flyout.IsVisible, _flyout.IsPinned);
+        }
+
+        _logger.LogInformation("dev-resize: Breite {Width} DIP anfordern", widthDip);
+        _flyout.ResizeTo(widthDip);
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        _logger.LogInformation("dev-resize: Ende, flyout.widthDip = {Width}", _settings.Current.Flyout.WidthDip);
+        Shutdown(0);
+    }
+#endif
 
     /// <summary>
     /// Schließt das Flyout und entfernt das Tray-Icon beim Beenden.

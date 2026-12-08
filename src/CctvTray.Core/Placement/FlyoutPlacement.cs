@@ -25,7 +25,7 @@ public static class FlyoutPlacement
         var dpi = input.DpiScale > 0 ? input.DpiScale : 1.0;
         var (edge, area) = ResolveEdgeAndArea(input);
 
-        var maxWidthPx = Math.Min(area.Width, area.Height * 16.0 / 9.0) * MaxWorkAreaFraction;
+        var maxWidthPx = MaxWidthPx(area);
         var widthPx = Math.Min(Math.Max(input.RequestedWidthDip, MinWidthDip) * dpi, maxWidthPx);
         var width = (int)Math.Round(widthPx);
         var height = (int)Math.Round(widthPx * 9.0 / 16.0);
@@ -40,7 +40,13 @@ public static class FlyoutPlacement
         return new PlacementResult(new PixelRect(left, top, left + width, top + height), corner);
     }
 
-    private static (Edge Edge, PixelRect Area) ResolveEdgeAndArea(PlacementInput input)
+    /// <summary>Größte erlaubte Breite in Pixeln: 80 % der Fläche bei 16:9.</summary>
+    /// <param name="area">Arbeitsfläche.</param>
+    /// <returns>Breite in physischen Pixeln.</returns>
+    public static double MaxWidthPx(PixelRect area) =>
+        Math.Min(area.Width, area.Height * 16.0 / 9.0) * MaxWorkAreaFraction;
+
+    private static (Edge Edge, PixelRect Area)ResolveEdgeAndArea(PlacementInput input)
     {
         var m = input.MonitorRect;
         var w = input.WorkRect;

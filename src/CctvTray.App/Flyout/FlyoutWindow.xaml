@@ -11,8 +11,9 @@
         ShowActivated="True"
         WindowStartupLocation="Manual"
         Background="Black">
-    <!-- Dünner Monitor-Rahmen um das Bild -->
-    <Border BorderBrush="{StaticResource Retro.Border}" BorderThickness="1" Background="Black">
+    <!-- Dünner Monitor-Rahmen um das Bild; oben und links 6 DIP Griffrand zum Ziehen (FlyoutWindow.GripDip),
+         dort liegt keine WebView, damit WM_NCHITTEST das Fenster selbst erreicht. -->
+    <Border BorderBrush="{StaticResource Retro.Border}" BorderThickness="1" Padding="5,5,0,0" Background="Black">
         <wv2:WebView2 x:Name="Browser" />
     </Border>
 </Window>

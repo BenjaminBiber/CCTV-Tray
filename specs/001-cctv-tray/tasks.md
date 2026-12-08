@@ -127,9 +127,9 @@ description: "Task list for CCTV Tray – Retro-Überwachungsmonitor für HLS-We
 
 **Independent Test**: quickstart.md V10, V17.
 
-- [ ] T050 [US4] Implement pin state in `src/CctvTray.App/Flyout/FlyoutController.cs` (nicht persistiert, startet abgepinnt; angepinnt → `Topmost=true`, `Deactivated` und Esc im Raster ignorieren; Tray-Klick schließt weiterhin), handle `pin.toggle`, and add Host→Web message `pin.state { pinned }` to `specs/001-cctv-tray/contracts/webview-bridge.md`, `src/CctvTray.App/Web/BridgeDispatcher.cs` and the pin button in `src/CctvTray.App/Web/wwwroot/js/main.js`
-- [ ] T051 [US4] Implement resizing in `src/CctvTray.App/Flyout/FlyoutWindow.xaml.cs`: `WM_NCHITTEST`-Hook nur für obere Kante, linke Kante und obere linke Ecke, `WM_SIZING` erzwingt 16:9 mit verankerter rechter/unterer Kante, Mindestgröße nach data-model.md › FlyoutSettings.widthDip, Obergrenze 80 % der Arbeitsfläche; am Ende des Ziehens (debounced) data-model.md › FlyoutSettings.widthDip über `SettingsStore` speichern
-- [ ] T052 [US4] Handle `WM_DPICHANGED` and `SystemEvents.DisplaySettingsChanged` in `src/CctvTray.App/Flyout/FlyoutController.cs`: offenes Flyout per `FlyoutPlacement` neu positionieren und auf die erlaubte Größe begrenzen (Edge Case Monitor-/DPI-Wechsel)
+- [x] T050 [US4] Implement pin state in `src/CctvTray.App/Flyout/FlyoutController.cs` (nicht persistiert, startet abgepinnt; angepinnt → `Topmost=true`, `Deactivated` und Esc im Raster ignorieren; Tray-Klick schließt weiterhin), handle `pin.toggle`, and add Host→Web message `pin.state { pinned }` to `specs/001-cctv-tray/contracts/webview-bridge.md`, `src/CctvTray.App/Web/BridgeDispatcher.cs` and the pin button in `src/CctvTray.App/Web/wwwroot/js/main.js`
+- [x] T051 [US4] Implement resizing in `src/CctvTray.App/Flyout/FlyoutWindow.xaml.cs`: `WM_NCHITTEST`-Hook nur für obere Kante, linke Kante und obere linke Ecke, `WM_SIZING` erzwingt 16:9 mit verankerter rechter/unterer Kante, Mindestgröße nach data-model.md › FlyoutSettings.widthDip, Obergrenze 80 % der Arbeitsfläche; am Ende des Ziehens (debounced) data-model.md › FlyoutSettings.widthDip über `SettingsStore` speichern
+- [x] T052 [US4] Handle `WM_DPICHANGED` and `SystemEvents.DisplaySettingsChanged` in `src/CctvTray.App/Flyout/FlyoutController.cs`: offenes Flyout per `FlyoutPlacement` neu positionieren und auf die erlaubte Größe begrenzen (Edge Case Monitor-/DPI-Wechsel)
 
 **Checkpoint**: quickstart.md V10 und V17 bestehen.
 
