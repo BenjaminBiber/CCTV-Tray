@@ -13,16 +13,33 @@
 1. **Monitor öffnen** (fett, Standardaktion) – `videocam`
 2. ─────
 3. **Kameras verwalten…** – `video_settings`
-4. **Darstellung** ▸ – `palette`; darin Farb-Look ▸ (●) Original / ( ) Schwarz-Weiß / ( ) Grünstich (Phosphor); ☑ OSD; ☑ Scanlines; ☑ Wölbung & Vignette; ☑ Flimmern
-5. **Einstellungen…** (Nachlauf, Neuversuch, Sequencer-Intervall, Hotkey, Snapshot-Ordner) – `settings`
-6. ☐ **Autostart mit Windows** – `rocket_launch`
-7. ─────
-8. **Konfiguration öffnen** (öffnet `settings.json` mit dem Standard-Editor) – `folder_open`
-9. **Konfiguration neu laden** – `refresh`
-10. **Nach Updates suchen** – `system_update`
-11. **Über CCTV Tray** (Version, Lizenzen: hls.js Apache-2.0, VT323 OFL) – `info`
-12. ─────
-13. **Beenden** – `power_settings_new`
+4. **Meine Kamera streamen…** (Dialog unten) – `cast` (`videocam` ist schon „Monitor öffnen“)
+5. **Darstellung** ▸ – `palette`; darin Farb-Look ▸ (●) Original / ( ) Schwarz-Weiß / ( ) Grünstich (Phosphor); ☑ OSD; ☑ Scanlines; ☑ Wölbung & Vignette; ☑ Flimmern
+6. **Einstellungen…** (Nachlauf, Neuversuch, Sequencer-Intervall, Hotkey, Snapshot-Ordner) – `settings`
+7. ☐ **Autostart mit Windows** – `rocket_launch`
+8. ─────
+9. **Konfiguration öffnen** (öffnet `settings.json` mit dem Standard-Editor) – `folder_open`
+10. **Konfiguration neu laden** – `refresh`
+11. **Nach Updates suchen** – `system_update`
+12. **Über CCTV Tray** (Version, Lizenzen: hls.js Apache-2.0, VT323 OFL) – `info`
+13. ─────
+14. **Beenden** – `power_settings_new`
+
+### Dialog „Meine Kamera streamen…“ (spec 002 FR-101, FR-102, FR-107)
+
+Einzelfenster im Retro-Theme (`StreamWindow`), nicht modal; Schließen, „Schließen“ und Escape beenden das Senden **nicht**.
+
+- Oben: **Webcam** (DirectShow-Geräte), **Mikrofon** (erster Eintrag und Vorauswahl „Kein Ton“), **Qualität** 480p / 720p (Standard) / 1080p,
+  **Adresse** nur bei mehr als einer LAN-Adresse. Geräte werden beim Öffnen asynchron geladen („Suche Kameras und Mikrofone…“).
+  Jede Änderung wird sofort im Abschnitt `stream` gespeichert; während des Sendens ist die Auswahl gesperrt.
+- Vorschau des eigenen Bildes (WebView mit `preview.html` auf `http://127.0.0.1:<port>/live/<token>/index.m3u8`), nur während des Sendens.
+- Link-Zeile: schreibgeschütztes Feld mit `http://<LAN-IP>:<Port>/live/<Token>/index.m3u8`, **Link kopieren**, **Neuer Link**
+  (Rückfrage; danach liefert der alte Link sofort 404, auch während des Sendens).
+- Hinweiszeilen: Firewall-Satz (nur solange noch nie gesendet wurde), „Keine Kamera gefunden“ (Start deaktiviert),
+  „ffmpeg fehlt unter …“, „Kein H.264-Encoder verfügbar.“, „Port n ist belegt. Port m ist frei.“ mit Knopf **Freien Port verwenden**,
+  Fehler von ffmpeg (z. B. Gerät belegt).
+- Unten: **Senden starten** / **Startet…** / **Senden stoppen** / **Stoppt…** und **Schließen**.
+- Debug-Build: `CCTVTray.exe --dev-stream-dialog` öffnet den Dialog, `--dev-stream-testsrc` sendet ein Testbild statt der Webcam.
 
 Aufbau (Stil in `Themes/Retro.xaml`, gilt für das Menü und alle Untermenüs):
 

@@ -56,6 +56,19 @@ public sealed class StreamHttpServerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ChangeToken_OldTokenReturns404_NewTokenReturns200()
+    {
+        var newToken = StreamToken.Create();
+
+        _server.ChangeToken(newToken);
+
+        using var old = await SendAsync(HttpMethod.Get, $"/live/{_token}/index.m3u8");
+        using var current = await SendAsync(HttpMethod.Get, $"/live/{newToken}/index.m3u8");
+        Assert.Equal(HttpStatusCode.NotFound, old.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, current.StatusCode);
+    }
+
+    [Fact]
     public async Task Segment_WithToken_Returns200()
     {
         using var response = await SendAsync(HttpMethod.Get, $"/live/{_token}/seg_00001.ts");

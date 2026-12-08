@@ -1,0 +1,97 @@
+<Window x:Class="CctvTray.App.Dialogs.StreamWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        xmlns:dialogs="clr-namespace:CctvTray.App.Dialogs"
+        Title="Meine Kamera streamen – CCTV Tray"
+        dialogs:DialogClose.CloseOnCancel="True"
+        AutomationProperties.AutomationId="StreamWindow"
+        Style="{StaticResource Retro.Window}"
+        SizeToContent="Height"
+        Width="520"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{StaticResource Retro.Surface}" />
+            <Setter Property="Foreground" Value="{StaticResource Retro.Foreground}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Retro.Border}" />
+            <Setter Property="CaretBrush" Value="{StaticResource Retro.Accent}" />
+            <Setter Property="Padding" Value="4,2" />
+            <Setter Property="Margin" Value="0,2,0,6" />
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Margin" Value="0,2,0,6" />
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="Foreground" Value="{StaticResource Retro.Foreground}" />
+            <Setter Property="Padding" Value="0,4,8,0" />
+        </Style>
+    </Window.Resources>
+    <StackPanel Margin="20">
+        <TextBlock Style="{StaticResource Retro.Heading}" Text="MEINE KAMERA STREAMEN" />
+        <Grid IsEnabled="{Binding CanEditSelection}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+            </Grid.RowDefinitions>
+
+            <Label Content="Webcam" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}"
+                      AutomationProperties.AutomationId="CameraBox" />
+
+            <Label Grid.Row="1" Content="Mikrofon" />
+            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Microphones}" SelectedItem="{Binding SelectedMicrophone}"
+                      AutomationProperties.AutomationId="MicrophoneBox" />
+
+            <Label Grid.Row="2" Content="Qualität" />
+            <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding Qualities}" DisplayMemberPath="Value"
+                      SelectedValuePath="Key" SelectedValue="{Binding SelectedQuality}"
+                      AutomationProperties.AutomationId="QualityBox" />
+
+            <Label Grid.Row="3" Content="Adresse" Visibility="{Binding HasMultipleAddresses, Converter={StaticResource BoolToVisibility}}" />
+            <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding Addresses}" SelectedItem="{Binding SelectedAddress}"
+                      Visibility="{Binding HasMultipleAddresses, Converter={StaticResource BoolToVisibility}}"
+                      AutomationProperties.AutomationId="AddressBox" />
+        </Grid>
+
+        <Border Height="252" Margin="0,8,0,8" BorderBrush="{StaticResource Retro.Border}" BorderThickness="1"
+                Background="Black" Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}">
+            <wv2:WebView2 x:Name="Preview" AutomationProperties.AutomationId="PreviewView" />
+        </Border>
+
+        <Label Content="Link für Zuschauer" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox IsReadOnly="True" Text="{Binding Link, Mode=OneWay}" AutomationProperties.AutomationId="LinkBox" />
+            <Button Grid.Column="1" Content="Link kopieren" Margin="6,2,0,6" Click="OnCopyLink"
+                    AutomationProperties.AutomationId="CopyLinkButton" />
+            <Button Grid.Column="2" Content="Neuer Link" Margin="6,2,0,6" Click="OnRenewLink"
+                    AutomationProperties.AutomationId="RenewLinkButton" />
+        </Grid>
+
+        <TextBlock Text="{Binding FirewallHint}" Foreground="{StaticResource Retro.Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                   Visibility="{Binding ShowFirewallHint, Converter={StaticResource BoolToVisibility}}"
+                   AutomationProperties.AutomationId="FirewallHint" />
+        <TextBlock Text="{Binding Message}" Foreground="{StaticResource Retro.Accent}" TextWrapping="Wrap" Margin="0,8,0,0"
+                   AutomationProperties.AutomationId="MessageText" />
+        <Button Content="Freien Port verwenden" HorizontalAlignment="Left" Margin="0,6,0,0"
+                Command="{Binding UseSuggestedPortCommand}"
+                Visibility="{Binding HasPortSuggestion, Converter={StaticResource BoolToVisibility}}"
+                AutomationProperties.AutomationId="UseSuggestedPortButton" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="{Binding ToggleText}" IsEnabled="{Binding CanToggle}" Command="{Binding ToggleCommand}" Margin="0,0,8,0"
+                    AutomationProperties.AutomationId="ToggleButton" />
+            <Button Content="Schließen" IsCancel="True" AutomationProperties.AutomationId="CloseButton" />
+        </StackPanel>
+    </StackPanel>
+</Window>

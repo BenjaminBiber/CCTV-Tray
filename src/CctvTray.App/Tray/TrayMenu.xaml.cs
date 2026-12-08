@@ -33,6 +33,9 @@ public partial class TrayMenu
     /// <summary>„Kameras verwalten…“.</summary>
     public event EventHandler? CamerasRequested;
 
+    /// <summary>„Meine Kamera streamen…“.</summary>
+    public event EventHandler? StreamRequested;
+
     /// <summary>„Einstellungen…“.</summary>
     public event EventHandler? SettingsRequested;
 
@@ -134,6 +137,8 @@ public partial class TrayMenu
     private void OnOpen(object sender, RoutedEventArgs e) => OpenRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnCameras(object sender, RoutedEventArgs e) => CamerasRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnStream(object sender, RoutedEventArgs e) => StreamRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke(this, EventArgs.Empty);
 

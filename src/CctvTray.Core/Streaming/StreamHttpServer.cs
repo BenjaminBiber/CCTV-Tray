@@ -23,6 +23,7 @@ public sealed partial class StreamHttpServer : IAsyncDisposable
     private readonly ViewerTracker _viewers;
     private readonly ILogger _logger;
     private WebApplication? _app;
+    private volatile string _token;
 
     /// <summary>Erzeugt den Server, ohne ihn zu starten.</summary>
     /// <param name="options">Ordner, Token, Port und Bindungsadressen.</param>
@@ -39,6 +40,7 @@ public sealed partial class StreamHttpServer : IAsyncDisposable
         }
 
         _options = options;
+        _token = options.Token;
         _viewers = viewers;
         _logger = logger ?? NullLogger<StreamHttpServer>.Instance;
     }
@@ -79,6 +81,14 @@ public sealed partial class StreamHttpServer : IAsyncDisposable
         var first = addresses?.Addresses.FirstOrDefault();
         Port = first is null ? _options.Port : new Uri(first).Port;
         LogStarted(_logger, string.Join(", ", _options.BindAddresses), Port);
+    }
+
+    /// <summary>Ersetzt den Token sofort: Anfragen mit dem alten Token bekommen danach 404.</summary>
+    /// <param name="token">Neuer Token.</param>
+    public void ChangeToken(string token)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(token);
+        _token = token;
     }
 
     /// <summary>Stoppt Kestrel und gibt den Port frei.</summary>
@@ -142,7 +152,7 @@ public sealed partial class StreamHttpServer : IAsyncDisposable
             return;
         }
 
-        if (!TryParse(request.Path.Value, out var token, out var fileName) || !StreamToken.Matches(_options.Token, token))
+        if (!TryParse(request.Path.Value, out var token, out var fileName) || !StreamToken.Matches(_token, token))
         {
             LogRejected(_logger, request.Method, MaskPath(request.Path.Value), remote!.ToString(), "unbekannter Pfad");
             response.StatusCode = StatusCodes.Status404NotFound;

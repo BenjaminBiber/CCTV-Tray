@@ -128,6 +128,7 @@ public sealed partial class StreamSessionService : IHostedService, IAsyncDisposa
         }
 
         _error = null;
+        SuggestedPort = null;
         var ffmpeg = FfmpegLocator.TryFind();
         if (ffmpeg is null)
         {
@@ -147,9 +148,16 @@ public sealed partial class StreamSessionService : IHostedService, IAsyncDisposa
             return Fail("Keine Webcam gewählt.");
         }
 
+        var addresses = BindAddresses(stream);
+        if (!IsPortFree(stream.Port, addresses))
+        {
+            SuggestedPort = PortSuggester.NextFree(stream.Port, p => IsPortFree(p, addresses));
+            return Fail(StreamDialogText.PortBusy(stream.Port, SuggestedPort));
+        }
+
         var token = EnsureToken(stream);
         _token = token;
-        var request = new StreamSessionRequest(encoder, stream.Quality, token, stream.Port, BindAddresses(stream), WorkRoot)
+        var request = new StreamSessionRequest(encoder, stream.Quality, token, stream.Port, addresses, WorkRoot)
         {
             VideoDevice = stream.VideoDevice,
             AudioDevice = stream.AudioDevice,
@@ -162,6 +170,43 @@ public sealed partial class StreamSessionService : IHostedService, IAsyncDisposa
         }
 
         return live;
+    }
+
+    /// <summary>Freier Port als Vorschlag, wenn der letzte Start am belegten Port scheiterte; sonst <c>null</c>.</summary>
+    public int? SuggestedPort { get; private set; }
+
+    /// <summary>Token der Sendung bzw. der gespeicherte Token; <c>null</c>, solange noch keiner erzeugt wurde.</summary>
+    public string? Token => _token ?? _settings.Current.Stream.Token;
+
+    /// <summary>
+    /// Erzeugt einen neuen Token, speichert ihn und übergibt ihn sofort einem laufenden Server;
+    /// der alte Link liefert danach 404 (spec 002 FR-107).
+    /// </summary>
+    /// <returns>Der neue Token.</returns>
+    public string RenewToken()
+    {
+        var token = StreamToken.Create();
+        _settings.Save(_settings.Current with { Stream = _settings.Current.Stream with { Token = token } });
+        _token = token;
+        _session.ChangeToken(token);
+        LogTokenRenewed(_logger);
+        return token;
+    }
+
+    /// <summary>Adresse für Zuschauer: gewählte bzw. bevorzugte LAN-Adresse, sonst 127.0.0.1.</summary>
+    /// <returns>Der Link; <c>null</c>, solange kein Token existiert.</returns>
+    public Uri? ShareUrl()
+    {
+        var token = Token;
+        if (token is null)
+        {
+            return null;
+        }
+
+        var stream = _settings.Current.Stream;
+        var port = _session.Port != 0 ? _session.Port : stream.Port;
+        var addresses = BindAddresses(stream);
+        return StreamUrlBuilder.Build(addresses[^1], port, token);
     }
 
     /// <summary>Stoppt die laufende Sendung.</summary>
@@ -223,6 +268,28 @@ public sealed partial class StreamSessionService : IHostedService, IAsyncDisposa
         }
 
         return addresses;
+    }
+
+    private static bool IsPortFree(int port, IEnumerable<IPAddress> addresses)
+    {
+        foreach (var address in addresses)
+        {
+            var listener = new System.Net.Sockets.TcpListener(address, port) { ExclusiveAddressUse = true };
+            try
+            {
+                listener.Start();
+            }
+            catch (System.Net.Sockets.SocketException)
+            {
+                return false;
+            }
+            finally
+            {
+                listener.Stop();
+            }
+        }
+
+        return true;
     }
 
     private bool Fail(string message)
@@ -330,6 +397,9 @@ public sealed partial class StreamSessionService : IHostedService, IAsyncDisposa
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Sendung: neuer Token erzeugt und gespeichert")]
     private static partial void LogTokenCreated(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Sendung: Link erneuert, alter Token ungültig")]
+    private static partial void LogTokenRenewed(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Sendung: neuer Token konnte nicht gespeichert werden")]
     private static partial void LogTokenNotSaved(ILogger logger, Exception exception);
