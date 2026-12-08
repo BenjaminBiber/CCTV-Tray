@@ -238,6 +238,13 @@ public sealed class FlyoutController : IDisposable
         var json = System.Text.Json.JsonSerializer.Serialize(key);
         await core.ExecuteScriptAsync($"document.dispatchEvent(new KeyboardEvent('keydown', {{ key: {json} }}))");
     }
+
+    /// <summary>Nur Debug (für <c>tools/screenshot.ps1</c>): blendet die Bedienleiste wie bei einer Mausbewegung ein.</summary>
+    public async Task ShowControlsAsync()
+    {
+        var core = _window?.WebView.CoreWebView2 ?? throw new InvalidOperationException("WebView ist nicht bereit.");
+        await core.ExecuteScriptAsync("document.dispatchEvent(new MouseEvent('mousemove'))");
+    }
 #endif
 
     /// <inheritdoc />
