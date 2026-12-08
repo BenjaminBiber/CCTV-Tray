@@ -105,7 +105,7 @@ src/
     │   │   ├── monitor.html  preview.html
     │   │   ├── css/          crt.css osd.css layout.css
     │   │   ├── js/           main.js grid-layout.js tile-state.js tile.js proxy-url.js noise.js bridge.js sequencer.js
-    │   │   ├── fonts/        VT323-Regular.woff2 (+ OFL.txt)
+    │   │   ├── fonts/        VT323-Regular.ttf (+ OFL.txt)
     │   │   └── vendor/       hls.min.js VERSIONS.md LICENSE-hls.js
     │   └── tests/                  # node --test: grid-layout, tile-state, proxy-url
     ├── Discovery/                  # StreamDiscoveryService (unsichtbare InPrivate-WebView2)
