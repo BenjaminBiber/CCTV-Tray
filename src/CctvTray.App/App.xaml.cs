@@ -291,6 +291,10 @@ public partial class App : Application
             await _flyout.CapturePngAsync(System.IO.Path.Combine(folder, "hero.png"));
             await _flyout.PressKeyAsync("1");
             await Task.Delay(TimeSpan.FromSeconds(3));
+
+            // Bedienleiste mit Icons und Schließen-Knopf einblenden (blendet sonst nur bei Mausbewegung ein).
+            await _flyout.ShowControlsAsync();
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
             await _flyout.CapturePngAsync(System.IO.Path.Combine(folder, "single.png"));
 
             // Die letzte Kamera ist die absichtlich offline URL.
