@@ -1,8 +1,10 @@
 using System.Windows;
 using System.Windows.Threading;
+using CctvTray.App.Dialogs;
 using CctvTray.App.Flyout;
 using CctvTray.App.Platform;
 using CctvTray.App.Tray;
+using CctvTray.Core.Playback;
 using CctvTray.Core.Settings;
 #if DEBUG
 using CctvTray.App.Web;
@@ -31,6 +33,14 @@ public partial class App : Application
     private readonly SettingsStore _settings;
     private readonly PowerEvents _powerEvents;
     private readonly IServiceProvider _services;
+    private readonly HotkeyService _hotkeys;
+    private readonly AutostartService _autostart;
+    private readonly SingleInstance _singleInstance;
+    private readonly LiveCounter _live = new();
+    private bool _hotkeyRegistered;
+    private bool _hotkeyConflictNotified;
+    private SettingsWindow? _settingsWindow;
+    private AboutWindow? _aboutWindow;
 
     /// <summary>
     /// Erzeugt die Anwendung mit ihren Diensten.
@@ -40,6 +50,9 @@ public partial class App : Application
     /// <param name="flyout">Flyout, das der Tray-Linksklick umschaltet.</param>
     /// <param name="settings">Konfiguration, die beim Start geladen wird.</param>
     /// <param name="powerEvents">Beobachter für Standby- und Netzwerk-Ende.</param>
+    /// <param name="hotkeys">Globaler Hotkey.</param>
+    /// <param name="autostart">Autostart-Eintrag in der Registry.</param>
+    /// <param name="singleInstance">Sperre der ersten Instanz, über die weitere Starts <c>show</c> schicken.</param>
     /// <param name="services">Dienste für später erzeugte Fenster und Prüfungen.</param>
     public App(
         ILogger<App> logger,
@@ -47,8 +60,14 @@ public partial class App : Application
         FlyoutController flyout,
         SettingsStore settings,
         PowerEvents powerEvents,
+        HotkeyService hotkeys,
+        AutostartService autostart,
+        SingleInstance singleInstance,
         IServiceProvider services)
     {
+        _hotkeys = hotkeys;
+        _autostart = autostart;
+        _singleInstance = singleInstance;
         _logger = logger;
         _tray = tray;
         _flyout = flyout;
@@ -66,18 +85,40 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        _tray.ExitRequested += (_, _) => Shutdown(0);
+        var menu = new TrayMenu(() => _autostart.IsEnabled);
+        menu.OpenRequested += (_, _) => _flyout.Show();
+        menu.CamerasRequested += (_, _) => OpenConfigFile();
+        menu.SettingsRequested += (_, _) => OpenSettings();
+        menu.AutostartToggled += (_, enabled) => SetAutostart(enabled);
+        menu.OpenConfigRequested += (_, _) => OpenConfigFile();
+        menu.ReloadConfigRequested += (_, _) => ReloadConfig();
+        menu.AboutRequested += (_, _) => OpenAbout();
+        menu.ExitRequested += (_, _) => Shutdown(0);
+        _logger.LogInformation("Kontextmenü: {Items}", string.Join(" | ", menu.Headers));
         _tray.LeftClicked += (_, _) => _flyout.Toggle();
-        _tray.Show();
+        _tray.Show(menu);
 
-        _settings.Load();
-        if (_settings.IsFileInvalid)
+        _flyout.SettingsRequested += (_, _) => OpenSettings();
+        _flyout.CamerasRequested += (_, _) => OpenConfigFile();
+        _flyout.TileStateChanged += (_, tile) =>
         {
-            _logger.LogWarning("{Error}", _settings.LastError);
-            _tray.ShowNotification("Konfiguration ungültig", $"{_settings.LastError}\nEs gilt die letzte gültige Konfiguration.");
-        }
+            if (_live.Update(tile.CameraId, tile.State))
+            {
+                UpdateToolTip();
+            }
+        };
+        _flyout.StreamsStopped += (_, _) =>
+        {
+            _live.Clear();
+            UpdateToolTip();
+        };
+        _settings.Changed += (_, _) => Dispatcher.BeginInvoke(OnSettingsChanged);
 
-        _logger.LogInformation("{Count} Kameras aus {File} geladen", _settings.Current.Cameras.Count, _settings.FilePath);
+        _hotkeys.Pressed += (_, _) => _flyout.Toggle();
+        _singleInstance.ShowRequested += (_, _) => Dispatcher.BeginInvoke(_flyout.Show);
+        _singleInstance.Listen(_logger);
+
+        LoadConfig(notifyOnSuccess: false);
         _powerEvents.Start();
 
         if (e.Args.Contains(ShowArgument))
@@ -89,6 +130,18 @@ public partial class App : Application
         if (e.Args.Contains(DevResumeArgument))
         {
             _ = SimulateResumeAsync();
+        }
+
+        if (e.Args.Contains("--dev-autostart-on"))
+        {
+            SetAutostart(true);
+            _logger.LogInformation("Autostart-Prüfung: IsEnabled={Enabled}", _autostart.IsEnabled);
+        }
+
+        if (e.Args.Contains("--dev-autostart-off"))
+        {
+            SetAutostart(false);
+            _logger.LogInformation("Autostart-Prüfung: IsEnabled={Enabled}", _autostart.IsEnabled);
         }
 
         if (e.Args.Contains("--selftest-crash"))
@@ -155,6 +208,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _powerEvents.Dispose();
+        _hotkeys.Dispose();
         _flyout.Dispose();
         _tray.Dispose();
         base.OnExit(e);
@@ -168,6 +222,111 @@ public partial class App : Application
         _powerEvents.Simulate(DevResumeArgument);
     }
 #endif
+
+    private void LoadConfig(bool notifyOnSuccess)
+    {
+        _settings.Load();
+        if (_settings.IsFileInvalid)
+        {
+            _logger.LogWarning("{Error}", _settings.LastError);
+            _tray.ShowNotification("Konfiguration ungültig", $"{_settings.LastError}\nEs gilt die letzte gültige Konfiguration.");
+        }
+        else if (notifyOnSuccess)
+        {
+            _tray.ShowNotification("Konfiguration neu geladen", $"{_settings.Current.Cameras.Count} Kameras");
+        }
+
+        _logger.LogInformation("{Count} Kameras aus {File} geladen", _settings.Current.Cameras.Count, _settings.FilePath);
+    }
+
+    private void ReloadConfig() => LoadConfig(notifyOnSuccess: true);
+
+    private void OnSettingsChanged()
+    {
+        _live.Retain(_settings.Current.Cameras.Select(camera => camera.Id));
+        UpdateToolTip();
+        if (_hotkeys.Current.ToString() != _settings.Current.Hotkey || !_hotkeyRegistered)
+        {
+            RegisterHotkey();
+        }
+    }
+
+    private void RegisterHotkey()
+    {
+        _hotkeyRegistered = _hotkeys.Register(_settings.Current.Hotkey);
+        if (!_hotkeyRegistered && !_hotkeyConflictNotified)
+        {
+            // Nur einmal je Sitzung melden, damit ein belegter Hotkey nicht bei jedem Neuladen nervt.
+            _hotkeyConflictNotified = true;
+            _tray.ShowNotification(
+                "Hotkey nicht verfügbar",
+                $"„{_settings.Current.Hotkey}“ ist bereits belegt oder ungültig. Unter Einstellungen eine andere Kombination wählen.",
+                OpenSettings);
+        }
+    }
+
+    private void UpdateToolTip() => _tray.SetToolTip(_live.ToolTip(_settings.Current.Cameras.Count));
+
+    private void SetAutostart(bool enabled)
+    {
+        try
+        {
+            _autostart.SetEnabled(enabled);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException)
+        {
+            _logger.LogError(ex, "Autostart konnte nicht geändert werden");
+            _tray.ShowNotification("Autostart", "Der Autostart-Eintrag konnte nicht geändert werden.");
+        }
+    }
+
+    private void OpenConfigFile()
+    {
+        if (!System.IO.File.Exists(_settings.FilePath) && !_settings.IsFileInvalid)
+        {
+            // Datei mit Standardwerten anlegen, damit der Editor etwas zum Öffnen hat.
+            _settings.Save(_settings.Current);
+        }
+
+        _logger.LogInformation("Öffne {File} im Standard-Editor", _settings.FilePath);
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_settings.FilePath) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            System.Diagnostics.Process.Start("notepad.exe", $"\"{_settings.FilePath}\"");
+        }
+    }
+
+    private void OpenSettings()
+    {
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.Activate();
+            return;
+        }
+
+        _flyout.Hide();
+        _settingsWindow = new SettingsWindow(new SettingsViewModel(_settings));
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    private void OpenAbout()
+    {
+        if (_aboutWindow is not null)
+        {
+            _aboutWindow.Activate();
+            return;
+        }
+
+        _aboutWindow = new AboutWindow();
+        _aboutWindow.Closed += (_, _) => _aboutWindow = null;
+        _aboutWindow.Show();
+        _aboutWindow.Activate();
+    }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
