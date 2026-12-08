@@ -73,7 +73,7 @@ füllt, dann mit Esc bzw. Doppelklick zurück.
 
 **Acceptance Scenarios**:
 
-1. **Given** das Raster wird angezeigt, **When** der Nutzer eine Kachel anklickt, **Then** füllt diese Kamera das gesamte Flyout (Einzelansicht), mit kurzem Bildstörungs-Übergang.
+1. **Given** das Raster wird angezeigt, **When** der Nutzer eine Kachel anklickt, **Then** füllt diese Kamera das gesamte Flyout (Einzelansicht).
 2. **Given** die Einzelansicht ist aktiv, **When** der Nutzer Esc drückt oder doppelklickt, **Then** erscheint wieder das Raster.
 3. **Given** die Einzelansicht ist aktiv, **When** der Nutzer die Tasten 1–9 drückt oder die Pfeiltasten benutzt, **Then** wechselt die Einzelansicht zur entsprechenden bzw. nächsten Kamera.
 4. **Given** die Einzelansicht ist aktiv und der Stream hat eine Tonspur, **When** der Nutzer den Lautsprecher-Knopf drückt, **Then** ist der Ton dieser Kamera zu hören; beim Verlassen der Einzelansicht wird wieder stummgeschaltet.
@@ -139,7 +139,7 @@ nächsten Kamera wechselt.
 
 **Acceptance Scenarios**:
 
-1. **Given** die Einzelansicht ist aktiv, **When** der Nutzer den Sequencer einschaltet (Knopf „SEQ“ bzw. Taste S), **Then** wechselt die Ansicht alle 10 s (einstellbar 3–120 s) zur nächsten Kamera, mit Bildstörungs-Übergang und „SEQ“-Anzeige im OSD.
+1. **Given** die Einzelansicht ist aktiv, **When** der Nutzer den Sequencer einschaltet (Knopf „SEQ“ bzw. Taste S), **Then** wechselt die Ansicht alle 10 s (einstellbar 3–120 s) zur nächsten Kamera, mit „SEQ“-Anzeige im OSD.
 2. **Given** der Sequencer läuft, **When** eine Kamera offline ist, **Then** überspringt er sie.
 3. **Given** der Sequencer läuft, **When** der Nutzer manuell eine Kamera wählt oder ins Raster zurückkehrt, **Then** stoppt der Sequencer.
 
@@ -186,7 +186,7 @@ Der Nutzer stellt den Retro-Look nach seinem Geschmack ein.
 **Acceptance Scenarios**:
 
 1. **Given** das Menü „Darstellung“, **When** der Nutzer den Farb-Look wählt, **Then** stehen „Original“ (Standard), „Schwarz-Weiß“ und „Grünstich (Phosphor)“ zur Wahl, und die Änderung wirkt sofort auf alle Kacheln.
-2. **Given** das Menü „Darstellung“, **When** der Nutzer einzelne Effekte (Scanlines, Wölbung/Vignette, Flimmern, Bildstörung beim Umschalten, OSD) abschaltet, **Then** verschwinden genau diese Effekte sofort, und die Wahl bleibt gespeichert.
+2. **Given** das Menü „Darstellung“, **When** der Nutzer einzelne Effekte (Scanlines, Wölbung/Vignette, Flimmern, OSD) abschaltet, **Then** verschwinden genau diese Effekte sofort, und die Wahl bleibt gespeichert.
 
 ---
 
@@ -235,8 +235,8 @@ Der Nutzer stellt den Retro-Look nach seinem Geschmack ein.
 - **FR-021**: Das OSD MUSS eine Pixel- bzw. Monospace-Schrift mit dunkler Kontur benutzen, damit es auf hellem wie dunklem Bild lesbar ist.
 - **FR-022**: Die App MUSS CRT-Effekte über dem Video bieten: Scanlines, Vignette mit leichter Bildschirmwölbung und dezentes Flimmern.
 - **FR-023**: Die App MUSS die Farb-Looks „Original“ (Standard), „Schwarz-Weiß“ und „Grünstich (Phosphor)“ bieten, global umschaltbar.
-- **FR-024**: Beim Wechsel zwischen Raster, Einzelansicht und Kameras MUSS eine kurze Bildstörung (≤ 300 ms) erscheinen.
-- **FR-025**: Jeder Effekt (OSD, Scanlines, Wölbung/Vignette, Flimmern, Bildstörung) MUSS einzeln abschaltbar sein; die Auswahl MUSS gespeichert werden.
+- **FR-024**: *entfällt (2026-12-08, Wunsch des Nutzers)* – früher: kurze Bildstörung beim Wechsel zwischen Raster, Einzelansicht und Kameras.
+- **FR-025**: Jeder Effekt (OSD, Scanlines, Wölbung/Vignette, Flimmern) MUSS einzeln abschaltbar sein; die Auswahl MUSS gespeichert werden.
 - **FR-026**: Das Flyout MUSS einen schmalen, monitorartigen Rahmen haben mit Pin-Knopf, Einstellungs-Knopf und, in der Einzelansicht, Knöpfen für Ton, Sequencer und Snapshot. Die Knöpfe passen zum Retro-Look und blenden sich aus, wenn die Maus länger als 3 s nicht bewegt wird.
 
 **Kameraverwaltung**

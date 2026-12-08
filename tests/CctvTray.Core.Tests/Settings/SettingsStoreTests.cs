@@ -30,7 +30,6 @@ public sealed class SettingsStoreTests : IDisposable
         Appearance = new AppearanceSettings
         {
             ColorLook = ColorLook.PhosphorGreen, Osd = false, Scanlines = false, Curvature = false, Flicker = false,
-            SwitchGlitch = false,
         },
         Playback = new PlaybackSettings { GraceSeconds = 0, RetrySeconds = 5, StallSeconds = 60, SequencerSeconds = 3 },
         Hotkey = "",
@@ -50,7 +49,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(store.IsFileInvalid);
         Assert.Equal(Json(original), Json(loaded));
         Assert.Contains("\"phosphorGreen\"", File.ReadAllText(FilePath));
-        Assert.Contains("\"schemaVersion\": 1", File.ReadAllText(FilePath));
+        Assert.Contains("\"schemaVersion\": 2", File.ReadAllText(FilePath));
     }
 
     [Fact]
@@ -94,7 +93,7 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("""{ "schemaVersion": 2 }""")]
+    [InlineData("""{ "schemaVersion": 3 }""")]
     [InlineData("""{ "cameras": [] }""")]
     [InlineData("""{ "schemaVersion": 1, "unbekannt": true }""")]
     [InlineData("""{ "schemaVersion": 1, "hotkey": "Ctrl+" }""")]
@@ -169,6 +168,32 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(2, loaded.Cameras.Count);
         Assert.True(loaded.Cameras[1].Enabled);
         Assert.Equal(60, loaded.Playback.GraceSeconds);
+    }
+
+    [Fact]
+    public void Version1_WithSwitchGlitch_IsMigratedTo2()
+    {
+        File.WriteAllText(FilePath,
+            """{ "schemaVersion": 1, "appearance": { "colorLook": "blackWhite", "switchGlitch": false } }""");
+
+        var store = new SettingsStore(FilePath);
+        var loaded = store.Load();
+
+        Assert.False(store.IsFileInvalid, store.LastError);
+        Assert.Equal(2, loaded.SchemaVersion);
+        Assert.Equal(ColorLook.BlackWhite, loaded.Appearance.ColorLook);
+    }
+
+    [Fact]
+    public void Migrate_1_to_2_RemovesSwitchGlitch()
+    {
+        var root = JsonNode.Parse("""{ "schemaVersion": 1, "appearance": { "osd": false, "switchGlitch": true } }""")!.AsObject();
+
+        var migrated = SettingsMigrations.Migrate(root);
+
+        Assert.Equal(2, (int)migrated["schemaVersion"]!);
+        Assert.False(migrated["appearance"]!.AsObject().ContainsKey("switchGlitch"));
+        Assert.False((bool)migrated["appearance"]!["osd"]!);
     }
 
     [Fact]

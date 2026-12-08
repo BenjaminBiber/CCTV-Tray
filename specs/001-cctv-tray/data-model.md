@@ -9,7 +9,7 @@ Gespeichert wird nur die Konfiguration (eine JSON-Datei, Schema:
 
 | Feld | Typ | Standard | Regeln | Quelle |
 |---|---|---|---|---|
-| `schemaVersion` | int | `1` | ≥ 1; unbekannte höhere Version → als ungültig behandeln | R9 |
+| `schemaVersion` | int | `2` | ≥ 1; ältere Versionen werden migriert (1→2 entfernt `appearance.switchGlitch`), unbekannte höhere Version → als ungültig behandeln | R9 |
 | `cameras` | `Camera[]` | `[]` | max. 32 Einträge; `id` eindeutig; `streamUrl` eindeutig (normalisiert) | FR-030 |
 | `flyout` | `FlyoutSettings` | s. u. | | FR-006 |
 | `appearance` | `AppearanceSettings` | s. u. | | FR-023, FR-025 |
@@ -54,7 +54,6 @@ Der Pin-Zustand wird nicht gespeichert (das Flyout startet immer abgepinnt; sieh
 | `scanlines` | bool | `true` |
 | `curvature` | bool (Wölbung + Vignette) | `true` |
 | `flicker` | bool | `true` |
-| `switchGlitch` | bool | `true` |
 
 ## 5. `PlaybackSettings`
 

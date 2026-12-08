@@ -130,6 +130,6 @@ public class SettingsValidatorTests
     [Fact]
     public void HigherSchemaVersion_IsError()
     {
-        Assert.NotEmpty(SettingsValidator.Validate(new AppSettings { SchemaVersion = 2 }));
+        Assert.NotEmpty(SettingsValidator.Validate(new AppSettings { SchemaVersion = 3 }));
     }
 }

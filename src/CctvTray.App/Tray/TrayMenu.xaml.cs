@@ -74,7 +74,6 @@ public partial class TrayMenu
         ScanlinesItem.IsChecked = appearance.Scanlines;
         CurvatureItem.IsChecked = appearance.Curvature;
         FlickerItem.IsChecked = appearance.Flicker;
-        SwitchGlitchItem.IsChecked = appearance.SwitchGlitch;
     }
 
     private void OnLook(object sender, RoutedEventArgs e)
@@ -90,7 +89,6 @@ public partial class TrayMenu
             Scanlines = ScanlinesItem.IsChecked,
             Curvature = CurvatureItem.IsChecked,
             Flicker = FlickerItem.IsChecked,
-            SwitchGlitch = SwitchGlitchItem.IsChecked,
         });
 
     private void PublishAppearance(AppearanceSettings appearance)

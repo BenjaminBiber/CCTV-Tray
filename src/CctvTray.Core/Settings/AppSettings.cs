@@ -4,7 +4,7 @@ namespace CctvTray.Core.Settings;
 public sealed record AppSettings
 {
     /// <summary>Aktuelle Version des Dateiformats.</summary>
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     /// <summary>Version des Dateiformats.</summary>
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
