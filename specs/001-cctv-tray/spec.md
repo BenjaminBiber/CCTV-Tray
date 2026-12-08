@@ -277,7 +277,7 @@ Der Nutzer stellt den Retro-Look nach seinem Geschmack ein.
 - **SC-003**: Bei geschlossenem Flyout und abgelaufener Nachlaufzeit verbraucht die App keine Netzwerkbandbreite für Video und unter 1 % CPU.
 - **SC-004**: Ein Nutzer kann eine neue Webcam über die Seiten-Erkennung in unter 1 Minute einrichten, ohne die Stream-Adresse zu kennen; für hofkamera.weidezaun.net findet die Erkennung alle derzeit live gesendeten Streams.
 - **SC-005**: Geht eine Kamera offline, zeigt die Kachel innerhalb von 10 s „NO SIGNAL“; kommt sie zurück, läuft das Bild innerhalb von 35 s wieder, ohne Zutun des Nutzers.
-- **SC-006**: Die App läuft 7 Tage am Stück im Tray (inklusive Standby-Phasen und Netzwerkwechseln) ohne Absturz und ohne wachsenden Speicherverbrauch über 300 MB.
+- **SC-006**: Die App läuft 7 Tage am Stück im Tray (inklusive Standby-Phasen und Netzwerkwechseln) ohne Absturz und ohne wachsenden Speicherverbrauch über 300 MB (gemessen bei geschlossenem Flyout; mit vier offenen Kameras gilt ein Richtwert von etwa 400 MB).
 - **SC-007**: Das Flyout erscheint auf allen getesteten Konfigurationen (1 und 2 Monitore, DPI 100/150/200 %, Taskleiste unten und oben) vollständig sichtbar in der richtigen Ecke und verdeckt die Taskleiste nicht.
 - **SC-008**: Ein Update aus GitHub Releases wird nach Zustimmung in unter 1 Minute installiert, und Kameras und Einstellungen bleiben dabei erhalten.
 
