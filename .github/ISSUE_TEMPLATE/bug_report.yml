@@ -1,0 +1,36 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie erwartet.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du getan, was hast du erwartet, was ist stattdessen passiert?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: |
+        1. Flyout öffnen
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Steht unter „Über CCTV Tray“ im Tray-Menü.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows-Version
+      placeholder: Windows 11 24H2
+  - type: textarea
+    id: log
+    attributes:
+      label: Log-Auszug
+      description: Aus %AppData%\CCTV Tray\logs. Bitte Stream-URLs mit Zugangsdaten entfernen.
+      render: text

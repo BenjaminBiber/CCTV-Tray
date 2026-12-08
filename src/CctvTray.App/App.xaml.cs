@@ -158,6 +158,12 @@ public partial class App : Application
             Dispatcher.BeginInvoke(OpenCameras, DispatcherPriority.ApplicationIdle);
         }
 
+        if (e.Args.Contains("--dev-settings"))
+        {
+            // Für tools/screenshot.ps1: Einstellungen ohne Tray-Rechtsklick öffnen.
+            Dispatcher.BeginInvoke(OpenSettings, DispatcherPriority.ApplicationIdle);
+        }
+
         if (e.Args.Contains("--selftest-crash"))
         {
             Dispatcher.BeginInvoke(() => throw new InvalidOperationException("Selbsttest: absichtliche Ausnahme im Dispatcher"));
@@ -183,7 +189,13 @@ public partial class App : Application
             _ = _services.GetRequiredService<DevToggleTest>().RunAsync(this, e.Args);
         }
 
-        var resizeIndex = Array.IndexOf(e.Args, DevResizeArgument);
+        var screenshotIndex = Array.IndexOf(e.Args, DevScreenshotArgument);
+        if (screenshotIndex >= 0 && screenshotIndex + 1 < e.Args.Length)
+        {
+            _ = DevScreenshotAsync(e.Args[screenshotIndex + 1]);
+        }
+
+        var resizeIndex =Array.IndexOf(e.Args, DevResizeArgument);
         if (resizeIndex >= 0 && resizeIndex + 1 < e.Args.Length
             && double.TryParse(e.Args[resizeIndex + 1], System.Globalization.CultureInfo.InvariantCulture, out var widthDip))
         {
@@ -198,6 +210,55 @@ public partial class App : Application
 
     /// <summary>Debug-Argument zu <c>--dev-resize</c>: pinnt vorher an und prüft Topmost bei Fokusverlust.</summary>
     public const string DevPinArgument = "--dev-pin";
+
+    /// <summary>Debug-Argument <c>--dev-screenshot &lt;ordner&gt;</c>: nimmt Raster, Einzelansicht und NO SIGNAL auf und beendet die App.</summary>
+    public const string DevScreenshotArgument = "--dev-screenshot";
+
+    private async Task DevScreenshotAsync(string folder)
+    {
+        var live = new HashSet<int>();
+        var expected = _settings.Current.Cameras.Count(camera => camera.Enabled) - 1;
+        _flyout.TileStateChanged += (_, tile) =>
+        {
+            if (tile.State == "live")
+            {
+                live.Add(tile.Channel);
+            }
+        };
+        await Dispatcher.InvokeAsync(_flyout.Show, DispatcherPriority.ApplicationIdle);
+
+        // Angepinnt bleibt das Flyout sichtbar, auch wenn das Skript den Fokus hat.
+        _flyout.TogglePin();
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (live.Count < expected && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(250);
+        }
+
+        _logger.LogInformation("dev-screenshot: {Live} Kacheln live", live.Count);
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            await _flyout.CapturePngAsync(System.IO.Path.Combine(folder, "grid.png"));
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            await _flyout.CapturePngAsync(System.IO.Path.Combine(folder, "hero.png"));
+            await _flyout.PressKeyAsync("1");
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            await _flyout.CapturePngAsync(System.IO.Path.Combine(folder, "single.png"));
+
+            // Die letzte Kamera ist die absichtlich offline URL.
+            await _flyout.PressKeyAsync((expected + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            await _flyout.CapturePngAsync(System.IO.Path.Combine(folder, "nosignal.png"));
+            _logger.LogInformation("dev-screenshot: fertig");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "dev-screenshot: Aufnahme fehlgeschlagen");
+        }
+
+        Shutdown(0);
+    }
 
     private async Task DevResizeAsync(double widthDip, bool pin)
     {
