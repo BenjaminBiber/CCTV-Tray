@@ -1,4 +1,5 @@
 using System.IO;
+using CctvTray.App.Discovery;
 using CctvTray.App.Flyout;
 using CctvTray.App.Platform;
 using CctvTray.App.Snapshots;
@@ -73,7 +74,9 @@ public static class Program
             builder.Services.AddSingleton<HotkeyService>();
             builder.Services.AddSingleton<AutostartService>();
             builder.Services.AddSingleton<UpdateService>();
+            builder.Services.AddSingleton<StreamDiscoveryService>();
 #if DEBUG
+            builder.Services.AddTransient<DevDiscover>();
             builder.Services.AddTransient<DevProxyCheck>();
             builder.Services.AddTransient<DevMonitor>();
             builder.Services.AddTransient<DevToggleTest>();

@@ -1,6 +1,5 @@
 using System.Windows;
 using CctvTray.App.Web;
-using CctvTray.Core.Bridge;
 using CctvTray.Core.Playback;
 using CctvTray.Core.Settings;
 using Microsoft.Extensions.Logging;
@@ -8,26 +7,13 @@ using Microsoft.Extensions.Logging;
 namespace CctvTray.App.Dialogs;
 
 /// <summary>
-/// Dialog „Kamera hinzufügen/bearbeiten“ mit Live-Vorschau über <c>preview.html</c> in einer eigenen WebView
-/// derselben Umgebung (contracts/ui-contract.md › Kameraverwaltung, FR-031). Der Host der Vorschau-URL wird nur
-/// für die Dauer der Vorschau im Stream-Proxy freigegeben.
+/// Dialog „Kamera hinzufügen/bearbeiten“ mit Live-Vorschau über <see cref="StreamPreview"/>
+/// (contracts/ui-contract.md › Kameraverwaltung, FR-031).
 /// </summary>
 public partial class CameraEditWindow : Window
 {
-    /// <summary>Seite der Vorschau relativ zu <c>wwwroot</c>.</summary>
-    public const string PreviewPage = "preview.html";
-
     private readonly CameraEditViewModel _viewModel;
-    private readonly WebViewHost _webViewHost;
-    private readonly ProxyWhitelist _whitelist;
-    private readonly AppSettings _settings;
-    private readonly ILogger _logger;
-    private readonly Guid _previewId = Guid.NewGuid();
-    private BridgeDispatcher? _bridge;
-    private Task? _attach;
-    private bool _pageReady;
-    private IDisposable? _lease;
-    private BridgeCamera? _camera;
+    private readonly StreamPreview _preview;
 
     /// <summary>
     /// Erzeugt den Dialog.
@@ -45,12 +31,11 @@ public partial class CameraEditWindow : Window
         ILogger logger)
     {
         _viewModel = viewModel;
-        _webViewHost = webViewHost;
-        _whitelist = whitelist;
-        _settings = settings;
-        _logger = logger;
         DataContext = viewModel;
         InitializeComponent();
+        _preview = new StreamPreview(Preview, webViewHost, whitelist, settings, logger);
+        _preview.StateChanged += (_, tile) => _viewModel.SetPreviewState(tile.State, tile.Reason);
+        _preview.Unavailable += (_, _) => _viewModel.PreviewStatus = "Vorschau nicht verfügbar";
         Loaded += (_, _) =>
         {
             NameBox.Focus();
@@ -59,11 +44,7 @@ public partial class CameraEditWindow : Window
                 StartPreview();
             }
         };
-        Closed += (_, _) =>
-        {
-            StopPreview();
-            Preview.Dispose();
-        };
+        Closed += (_, _) => _preview.Dispose();
     }
 
     private void OnPreview(object sender, RoutedEventArgs e) => StartPreview();
@@ -85,73 +66,6 @@ public partial class CameraEditWindow : Window
         }
 
         _viewModel.Errors = "";
-        StopPreview();
-        _lease = _whitelist.AllowTemporarily(uri);
-        var name = string.IsNullOrWhiteSpace(_viewModel.Name) ? "PREVIEW" : _viewModel.Name.Trim();
-        _camera = new BridgeCamera(1, _previewId, name, uri.AbsoluteUri);
-        _viewModel.SetPreviewState("connecting", null);
-        _logger.LogInformation("Vorschau startet für {Url}", uri.AbsoluteUri);
-        if (_pageReady)
-        {
-            SendCamera();
-        }
-        else
-        {
-            _attach ??= AttachAsync();
-        }
-    }
-
-    private void StopPreview()
-    {
-        if (_camera is not null && _pageReady)
-        {
-            _bridge?.Send(new StreamsStopMessage());
-        }
-
-        _camera = null;
-        _lease?.Dispose();
-        _lease = null;
-    }
-
-    private void SendCamera()
-    {
-        if (_bridge is null || _camera is null)
-        {
-            return;
-        }
-
-        _bridge.Send(new ConfigMessage([_camera], _settings.Appearance, _settings.Playback));
-        _bridge.Send(new StreamsStartMessage());
-    }
-
-    private async Task AttachAsync()
-    {
-        try
-        {
-            var bridge = await _webViewHost.AttachAsync(Preview, PreviewPage);
-            bridge.Received += OnWebMessage;
-            _bridge = bridge;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "WebView der Vorschau konnte nicht gestartet werden");
-            _viewModel.PreviewStatus = "Vorschau nicht verfügbar";
-        }
-    }
-
-    private void OnWebMessage(object? sender, WebMessage message)
-    {
-        switch (message)
-        {
-            case ReadyMessage:
-                _pageReady = true;
-                SendCamera();
-                break;
-            case TileStateMessage tile when _camera is not null && tile.CameraId == _previewId:
-                _logger.LogInformation(
-                    "preview tile.state url={Url} state={State} reason={Reason}", _camera.StreamUrl, tile.State, tile.Reason ?? "");
-                _viewModel.SetPreviewState(tile.State, tile.Reason);
-                break;
-        }
+        _preview.Start(uri, _viewModel.Name);
     }
 }
