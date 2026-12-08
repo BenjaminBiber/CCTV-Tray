@@ -9,6 +9,7 @@ using CctvTray.App.Tray;
 using CctvTray.App.Updates;
 using CctvTray.Core.Playback;
 using CctvTray.Core.Settings;
+using CctvTray.Core.Streaming;
 using CctvTray.App.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -39,6 +40,8 @@ public partial class App : Application
     private readonly SingleInstance _singleInstance;
     private readonly UpdateService _updates;
     private readonly LiveCounter _live = new();
+    private StreamSessionService? _stream;
+    private bool _streamLive;
     private bool _hotkeyRegistered;
     private bool _hotkeyConflictNotified;
     private SettingsWindow? _settingsWindow;
@@ -101,6 +104,8 @@ public partial class App : Application
         menu.CamerasRequested += (_, _) => OpenCameras();
         menu.AppearanceChanged += (_, appearance) => SaveAppearance(appearance);
         menu.StreamRequested += (_, _) => OpenStream();
+        menu.StopStreamRequested += (_, _) => _ = StopStreamAsync();
+        menu.CopyLinkRequested += (_, _) => CopyStreamLink();
         menu.SettingsRequested += (_, _) => OpenSettings();
         menu.AutostartToggled += (_, enabled) => SetAutostart(enabled);
         menu.OpenConfigRequested += (_, _) => OpenConfigFile();
@@ -111,6 +116,10 @@ public partial class App : Application
         _logger.LogInformation("Kontextmenü: {Items}", string.Join(" | ", menu.Headers));
         _tray.LeftClicked += (_, _) => _flyout.Toggle();
         _tray.Show(menu);
+
+        _stream = _services.GetRequiredService<StreamSessionService>();
+        _stream.StateChanged += (_, e) => Dispatcher.BeginInvoke(() => OnStreamStateChanged(menu, e));
+        _stream.ViewersChanged += (_, _) => Dispatcher.BeginInvoke(() => OnStreamViewersChanged(menu));
 
         _flyout.SettingsRequested += (_, _) => OpenSettings();
         _flyout.CamerasRequested += (_, _) => OpenCameras();
@@ -492,7 +501,71 @@ public partial class App : Application
         }
     }
 
-    private void UpdateToolTip() => _tray.SetToolTip(_live.ToolTip(_settings.Current.Cameras.Count));
+    private void UpdateToolTip() => _tray.SetToolTip(_streamLive && _stream is { } stream
+        ? StreamTrayText.ToolTip(stream.Viewers)
+        : _live.ToolTip(_settings.Current.Cameras.Count));
+
+    private void OnStreamStateChanged(TrayMenu menu, StreamStateChangedEventArgs e)
+    {
+        _streamLive = StreamTrayText.ShowsLive(e.Current);
+        ApplyStreamIndication(menu, e.Current.ToString().ToLowerInvariant());
+        _logger.LogInformation("Kontextmenü: {Items}", string.Join(" | ", menu.Headers));
+        if (e.Current == StreamSessionState.Failed)
+        {
+            _logger.LogWarning("Sendung ausgefallen: {Reason}", e.Reason ?? "–");
+            _tray.ShowNotification(StreamTrayText.FailedTitle, StreamTrayText.FailedText(e.Reason));
+        }
+    }
+
+    private void OnStreamViewersChanged(TrayMenu menu)
+    {
+        if (_streamLive)
+        {
+            ApplyStreamIndication(menu, "live");
+        }
+    }
+
+    private void ApplyStreamIndication(TrayMenu menu, string state)
+    {
+        _tray.SetLive(_streamLive);
+        menu.SetStreaming(_streamLive);
+        UpdateToolTip();
+        _logger.LogInformation("tray stream state={State} viewers={Viewers}", state, _stream?.Viewers ?? 0);
+    }
+
+    private async Task StopStreamAsync()
+    {
+        try
+        {
+            await _stream!.StopStreamingAsync();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or InvalidOperationException or ObjectDisposedException)
+        {
+            _logger.LogError(ex, "Senden stoppen fehlgeschlagen");
+            _tray.ShowNotification("Senden stoppen", "Die Sendung konnte nicht sauber gestoppt werden.");
+        }
+    }
+
+    private void CopyStreamLink()
+    {
+        var link = _stream?.ShareUrl()?.AbsoluteUri;
+        if (link is null)
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(link);
+            _logger.LogInformation("Stream-Link in die Zwischenablage kopiert");
+            _tray.ShowNotification(StreamTrayText.LinkCopiedTitle, link);
+        }
+        catch (System.Runtime.InteropServices.ExternalException ex)
+        {
+            _logger.LogWarning(ex, "Link konnte nicht in die Zwischenablage kopiert werden");
+            _tray.ShowNotification("Stream-Link", "Zwischenablage ist belegt – bitte erneut versuchen.");
+        }
+    }
 
     private void SaveAppearance(AppearanceSettings appearance)
     {

@@ -21,6 +21,7 @@ public sealed class TrayIconService : IDisposable
     private TaskbarIcon? _icon;
     private Action? _notificationClick;
     private string _toolTip = "CCTV Tray";
+    private bool _live;
 
     /// <summary>
     /// Erzeugt den Dienst; das Icon erscheint erst mit <see cref="Show"/>.
@@ -102,6 +103,21 @@ public sealed class TrayIconService : IDisposable
     }
 
     /// <summary>
+    /// Schaltet zwischen normalem Icon und der Variante mit rotem Punkt (während des Sendens) um.
+    /// </summary>
+    /// <param name="live"><see langword="true"/> während der Sendung.</param>
+    public void SetLive(bool live)
+    {
+        if (_live == live)
+        {
+            return;
+        }
+
+        _live = live;
+        ApplyThemeIcon();
+    }
+
+    /// <summary>
     /// Zeigt eine Windows-Benachrichtigung.
     /// </summary>
     /// <param name="title">Titel.</param>
@@ -151,8 +167,8 @@ public sealed class TrayIconService : IDisposable
             return;
         }
 
-        // Helle Taskleiste braucht das dunkle Icon und umgekehrt.
-        var name = IsTaskbarLight() ? "tray-dark.ico" : "tray-light.ico";
+        // Helle Taskleiste braucht das dunkle Icon und umgekehrt; beim Senden die Variante mit rotem Punkt.
+        var name = (IsTaskbarLight() ? "tray-dark" : "tray-light") + (_live ? "-live" : "") + ".ico";
         _icon.IconSource = BitmapFrame.Create(new Uri($"pack://application:,,,/Assets/{name}"));
     }
 }

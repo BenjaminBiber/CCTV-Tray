@@ -6,7 +6,9 @@
 |---|---|
 | Linksklick | Flyout öffnen/schließen (Toggle; 250-ms-Schutz gegen Deaktivierungs-Race, R5) |
 | Rechtsklick | Kontextmenü (unten) |
-| Tooltip | `CCTV Tray – n Kameras (m live)` |
+| Tooltip | `CCTV Tray – n Kameras (m live)`; während des Sendens `CCTV Tray – Sendet (n Zuschauer)` |
+| Icon | folgt dem Taskleisten-Theme (`tray-light.ico` / `tray-dark.ico`); während des Sendens (Zustand `Live`) die Variante mit rotem Punkt unten rechts (`tray-light-live.ico` / `tray-dark-live.ico`), spätestens 15 s nach einer Änderung der Zuschauerzahl aktuell, nach Stopp oder Fehler sofort wieder normal |
+| Benachrichtigung | bei Zustand `Failed` (Encoder ausgefallen, Kamera abgezogen) mit dem Grund; „Stream-Link kopieren“ bestätigt mit dem Link |
 
 ### Kontextmenü (Reihenfolge, deutsch, Icon)
 
@@ -14,6 +16,8 @@
 2. ─────
 3. **Kameras verwalten…** – `video_settings`
 4. **Meine Kamera streamen…** (Dialog unten) – `cast` (`videocam` ist schon „Monitor öffnen“)
+   Nur während des Sendens (Zustand `Live`) ersetzen zwei Einträge diesen: **Senden stoppen** (fett) – `stop_circle` und
+   **Stream-Link kopieren** (legt `http://<LAN-IP>:<Port>/live/<Token>/index.m3u8` in die Zwischenablage) – `link`.
 5. **Darstellung** ▸ – `palette`; darin Farb-Look ▸ (●) Original / ( ) Schwarz-Weiß / ( ) Grünstich (Phosphor); ☑ OSD; ☑ Scanlines; ☑ Wölbung & Vignette; ☑ Flimmern
 6. **Einstellungen…** (Nachlauf, Neuversuch, Sequencer-Intervall, Hotkey, Snapshot-Ordner) – `settings`
 7. ☐ **Autostart mit Windows** – `rocket_launch`
