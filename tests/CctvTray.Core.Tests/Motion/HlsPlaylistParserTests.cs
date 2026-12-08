@@ -37,6 +37,27 @@ public class HlsPlaylistParserTests
     }
 
     [Fact]
+    public void ExtXMapSetsInitSegmentForFollowingSegments()
+    {
+        const string text = "#EXTM3U\n#EXT-X-VERSION:10\n#EXT-X-TARGETDURATION:3\n#EXT-X-MEDIA-SEQUENCE:17\n"
+            + "#EXT-X-MAP:URI=\"a4_video1_init.mp4\"\n#EXTINF:3.362,\na4_video1_seg17.mp4\n"
+            + "#EXT-X-MAP:URI=\"b5_init.mp4\",BYTERANGE=\"689@0\"\n#EXTINF:3.32,\nb5_seg18.mp4\n";
+
+        var playlist = HlsPlaylistParser.Parse(text, Base)!;
+
+        Assert.Equal(new Uri("https://cam.example/hls/cam1/a4_video1_init.mp4"), playlist.Segments[0].InitUri);
+        Assert.Equal(new Uri("https://cam.example/hls/cam1/b5_init.mp4"), playlist.Segments[1].InitUri);
+    }
+
+    [Fact]
+    public void TransportStreamSegmentsHaveNoInitSegment()
+    {
+        var playlist = HlsPlaylistParser.Parse(Fixture("media.m3u8"), Base)!;
+
+        Assert.All(playlist.Segments, s => Assert.Null(s.InitUri));
+    }
+
+    [Fact]
     public void CrlfLineEndingsAreAccepted()
     {
         var text = Fixture("media.m3u8").Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);

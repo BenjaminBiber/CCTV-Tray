@@ -47,8 +47,9 @@ public sealed class MotionDecoderProcess : IAsyncDisposable
     /// <param name="logger">Logger.</param>
     /// <param name="time">Zeitquelle für das Rate-Limit.</param>
     /// <param name="camera">Kameraname für das Log.</param>
+    /// <param name="fragmentedMp4"><c>true</c> für fragmentiertes MP4 (zuerst das Init-Segment schreiben), sonst MPEG-TS.</param>
     /// <returns>Der laufende Dekoder.</returns>
-    public static MotionDecoderProcess Start(string ffmpegPath, JobObject job, ILogger logger, TimeProvider time, string camera)
+    public static MotionDecoderProcess Start(string ffmpegPath, JobObject job, ILogger logger, TimeProvider time, string camera, bool fragmentedMp4)
     {
         ArgumentNullException.ThrowIfNull(job);
         var start = new ProcessStartInfo(ffmpegPath)
@@ -60,7 +61,7 @@ public sealed class MotionDecoderProcess : IAsyncDisposable
             RedirectStandardError = true,
             StandardErrorEncoding = Encoding.UTF8,
         };
-        foreach (var arg in MotionFfmpegArguments.Decoder())
+        foreach (var arg in MotionFfmpegArguments.Decoder(fragmentedMp4))
         {
             start.ArgumentList.Add(arg);
         }
@@ -76,7 +77,7 @@ public sealed class MotionDecoderProcess : IAsyncDisposable
             LogJobFailed(logger, ex);
         }
 
-        LogStarted(logger, camera, process.Id);
+        LogStarted(logger, camera, process.Id, fragmentedMp4 ? "fMP4" : "MPEG-TS");
         return new MotionDecoderProcess(process, logger, time, camera);
     }
 
@@ -203,8 +204,8 @@ public sealed class MotionDecoderProcess : IAsyncDisposable
     }
 
     // Kein [LoggerMessage]: Der Generator läuft im WPF-Hilfsprojekt (*_wpftmp.csproj) ab SDK 10.0.4xx doppelt (CS0757/CS0102).
-    private static void LogStarted(ILogger logger, string camera, int processId) =>
-        logger.LogInformation("Bewegung {Camera}: Dekoder gestartet (PID {ProcessId})", camera, processId);
+    private static void LogStarted(ILogger logger, string camera, int processId, string format) =>
+        logger.LogInformation("Bewegung {Camera}: Dekoder gestartet (PID {ProcessId}, {Format})", camera, processId, format);
 
     private static void LogExited(ILogger logger, string camera, int processId, int exitCode) =>
         logger.LogInformation("Bewegung {Camera}: Dekoder beendet (PID {ProcessId}, Code {ExitCode})", camera, processId, exitCode);

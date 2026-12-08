@@ -53,7 +53,7 @@ public sealed class MotionFrameGrabber
 
     /// <summary>Schreibt Bild und Vorschaubild einer Stelle im Segment.</summary>
     /// <param name="ffmpegPath">Pfad zu <c>ffmpeg.exe</c>.</param>
-    /// <param name="segment">MPEG-TS-Daten des Segments.</param>
+    /// <param name="segment">Gehaltenes Segment (MPEG-TS oder MP4-Fragment mit Init-Segment).</param>
     /// <param name="offset">Stelle ab Segmentbeginn.</param>
     /// <param name="imagePath">Zieldatei in voller Auflösung.</param>
     /// <param name="thumbnailPath">Zieldatei des Vorschaubilds oder <c>null</c>.</param>
@@ -61,7 +61,7 @@ public sealed class MotionFrameGrabber
     /// <returns><c>true</c>, wenn das Bild geschrieben wurde.</returns>
     public async Task<bool> GrabAsync(
         string ffmpegPath,
-        ReadOnlyMemory<byte> segment,
+        HlsSegment segment,
         TimeSpan offset,
         string imagePath,
         string? thumbnailPath,
@@ -76,7 +76,8 @@ public sealed class MotionFrameGrabber
             RedirectStandardOutput = false,
             RedirectStandardError = true,
         };
-        foreach (var arg in MotionFfmpegArguments.Grab(offset, imagePath, thumbnailPath))
+        ArgumentNullException.ThrowIfNull(segment);
+        foreach (var arg in MotionFfmpegArguments.Grab(offset, imagePath, thumbnailPath, segment.IsFragmentedMp4))
         {
             start.ArgumentList.Add(arg);
         }
@@ -95,7 +96,9 @@ public sealed class MotionFrameGrabber
         var stderr = process.StandardError.ReadToEndAsync(cancellationToken);
         try
         {
-            await process.StandardInput.BaseStream.WriteAsync(segment, cancellationToken).ConfigureAwait(false);
+            var stdin = process.StandardInput.BaseStream;
+            await stdin.WriteAsync(segment.Init, cancellationToken).ConfigureAwait(false);
+            await stdin.WriteAsync(segment.Bytes, cancellationToken).ConfigureAwait(false);
             process.StandardInput.Close();
         }
         catch (IOException)
@@ -151,7 +154,7 @@ public sealed class MotionFrameGrabber
         var file = Path.Combine(Path.GetTempPath(), $"cctvtray-zone-{Guid.NewGuid():N}.jpg");
         try
         {
-            return await GrabAsync(ffmpeg, segment.Bytes, TimeSpan.Zero, file, null, cancellationToken).ConfigureAwait(false)
+            return await GrabAsync(ffmpeg, segment, TimeSpan.Zero, file, null, cancellationToken).ConfigureAwait(false)
                 ? await File.ReadAllBytesAsync(file, cancellationToken).ConfigureAwait(false)
                 : null;
         }

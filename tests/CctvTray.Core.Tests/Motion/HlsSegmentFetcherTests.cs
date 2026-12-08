@@ -132,6 +132,58 @@ public class HlsSegmentFetcherTests
     }
 
     [Fact]
+    public async Task FragmentedMp4LoadsInitOnceAndAttachesIt()
+    {
+        _routes[Root + "low.m3u8"] = "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXT-X-MEDIA-SEQUENCE:7\n#EXT-X-MAP:URI=\"init.mp4\"\n"
+            + "#EXTINF:3.0,\nseg7.mp4\n#EXTINF:3.0,\nseg8.mp4\n";
+        _routes[Root + "init.mp4"] = "init";
+        _routes[Root + "seg7.mp4"] = "seg7";
+        _routes[Root + "seg8.mp4"] = "seg8";
+        await using var e = Start();
+
+        var first = (await Next(e)).Segment!;
+        var second = (await Next(e)).Segment!;
+
+        Assert.True(first.IsFragmentedMp4);
+        Assert.Equal(new Uri(Root + "init.mp4"), first.InitUri);
+        Assert.Equal("init", Encoding.UTF8.GetString(first.Init.Span));
+        Assert.Equal("init", Encoding.UTF8.GetString(second.Init.Span));
+        Assert.False(second.Discontinuity);
+        Assert.Single(_handler.Requests, r => r.RequestUri!.AbsolutePath.EndsWith("init.mp4", StringComparison.Ordinal));
+        Assert.True(_cache.TryGet(new Uri(Root + "init.mp4"), out _));
+    }
+
+    [Fact]
+    public async Task ChangedInitSegmentIsADiscontinuity()
+    {
+        _routes[Root + "low.m3u8"] = "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXT-X-MEDIA-SEQUENCE:7\n#EXT-X-MAP:URI=\"a.mp4\"\n"
+            + "#EXTINF:3.0,\nseg7.mp4\n#EXT-X-MAP:URI=\"b.mp4\"\n#EXTINF:3.0,\nseg8.mp4\n";
+        _routes[Root + "a.mp4"] = "a";
+        _routes[Root + "b.mp4"] = "b";
+        _routes[Root + "seg7.mp4"] = "seg7";
+        _routes[Root + "seg8.mp4"] = "seg8";
+        await using var e = Start();
+
+        await Next(e);
+        var second = (await Next(e)).Segment!;
+
+        Assert.True(second.Discontinuity);
+        Assert.Equal("b", Encoding.UTF8.GetString(second.Init.Span));
+    }
+
+    [Fact]
+    public async Task TransportStreamSegmentsHaveNoInit()
+    {
+        Media(1);
+        await using var e = Start();
+
+        var segment = (await Next(e)).Segment!;
+
+        Assert.False(segment.IsFragmentedMp4);
+        Assert.True(segment.Init.IsEmpty);
+    }
+
+    [Fact]
     public async Task ResumeAfterSkipsAlreadyProcessedSegments()
     {
         Media(1, 2, 3);

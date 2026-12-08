@@ -21,16 +21,19 @@ public static class MotionFfmpegArguments
     public static readonly TimeSpan FrameInterval = TimeSpan.FromSeconds(1.0 / FramesPerSecond);
 
     /// <summary>
-    /// Langlaufender Dekoder: MPEG-TS von stdin → 160×90 Grau mit 2 fps als Rohdaten auf stdout
+    /// Langlaufender Dekoder: MPEG-TS bzw. fragmentiertes MP4 von stdin → 160×90 Grau mit 2 fps als Rohdaten auf stdout
     /// (je Frame <see cref="MotionDetector.FrameSize"/> Bytes). <c>-thread_type slice</c> statt Frame-Threading und
     /// kurzes Proben, weil ffmpeg sonst je ein Segment zurückhält (Verzögerung ≤ 3 s, specs/003 plan.md › Dekodierung).
     /// </summary>
+    /// <param name="fragmentedMp4">
+    /// <c>true</c> für fragmentiertes MP4 (Init-Segment, dann Fragmente nach stdin), sonst MPEG-TS.
+    /// </param>
     /// <returns>Argumentliste ohne Programmnamen.</returns>
-    public static IReadOnlyList<string> Decoder() =>
+    public static IReadOnlyList<string> Decoder(bool fragmentedMp4 = false) =>
     [
         "-hide_banner", "-loglevel", "error", "-nostats", "-hwaccel", "auto", "-thread_type", "slice",
         "-probesize", "100000", "-analyzeduration", "500000",
-        "-f", "mpegts", "-i", "pipe:0", "-an",
+        "-f", Format(fragmentedMp4), "-i", "pipe:0", "-an",
         "-vf", $"fps={Number(FramesPerSecond)},scale={Number(MotionDetector.FrameWidth)}:{Number(MotionDetector.FrameHeight)}:flags=area,format=gray",
         "-f", "rawvideo", "pipe:1",
     ];
@@ -42,15 +45,16 @@ public static class MotionFfmpegArguments
     /// <param name="offset">Stelle im Segment ab dessen Beginn; negative Werte gelten als 0.</param>
     /// <param name="imagePath">Zieldatei des Bilds in voller Auflösung.</param>
     /// <param name="thumbnailPath">Zieldatei des Vorschaubilds oder <c>null</c>.</param>
+    /// <param name="fragmentedMp4"><c>true</c>, wenn stdin Init-Segment und MP4-Fragment enthält, sonst MPEG-TS.</param>
     /// <returns>Argumentliste ohne Programmnamen.</returns>
-    public static IReadOnlyList<string> Grab(TimeSpan offset, string imagePath, string? thumbnailPath)
+    public static IReadOnlyList<string> Grab(TimeSpan offset, string imagePath, string? thumbnailPath, bool fragmentedMp4 = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(imagePath);
         var seek = Math.Max(0, offset.TotalSeconds).ToString("0.000", CultureInfo.InvariantCulture);
         var quality = Number(JpegQuality);
         var args = new List<string>
         {
-            "-hide_banner", "-loglevel", "error", "-nostats", "-f", "mpegts", "-i", "pipe:0",
+            "-hide_banner", "-loglevel", "error", "-nostats", "-f", Format(fragmentedMp4), "-i", "pipe:0",
             "-map", "0:v:0", "-ss", seek, "-frames:v", "1", "-q:v", quality, "-y", imagePath,
         };
         if (!string.IsNullOrEmpty(thumbnailPath))
@@ -61,6 +65,8 @@ public static class MotionFfmpegArguments
 
         return args;
     }
+
+    private static string Format(bool fragmentedMp4) => fragmentedMp4 ? "mp4" : "mpegts";
 
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 }

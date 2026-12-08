@@ -17,6 +17,16 @@ public class MotionFfmpegArgumentsTests
     }
 
     [Fact]
+    public void FragmentedMp4_ReadsMp4FromStdin()
+    {
+        var decoder = MotionFfmpegArguments.Decoder(fragmentedMp4: true).ToList();
+        var grab = MotionFfmpegArguments.Grab(TimeSpan.Zero, "full.jpg", null, fragmentedMp4: true).ToList();
+
+        Assert.Equal("mp4", decoder[decoder.IndexOf("-f") + 1]);
+        Assert.Equal("mp4", grab[grab.IndexOf("-f") + 1]);
+    }
+
+    [Fact]
     public void Decoder_FrameSizeMatchesDetector()
     {
         Assert.Equal(14_400, MotionDetector.FrameSize);
