@@ -1,19 +1,40 @@
-# CCTV Tray
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/logo-light.png">
+    <img src="docs/logo-light.png" alt="CCTV Tray" width="640">
+  </picture>
+</p>
 
-[![Build](https://github.com/BenjaminBiber/CCTV-Tray/actions/workflows/build.yml/badge.svg)](https://github.com/BenjaminBiber/CCTV-Tray/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/BenjaminBiber/CCTV-Tray)](https://github.com/BenjaminBiber/CCTV-Tray/releases/latest)
-[![Lizenz](https://img.shields.io/github/license/BenjaminBiber/CCTV-Tray)](LICENSE)
+<p align="center">
+  <a href="https://github.com/BenjaminBiber/CCTV-Tray/actions/workflows/build.yml"><img src="https://github.com/BenjaminBiber/CCTV-Tray/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/BenjaminBiber/CCTV-Tray/releases/latest"><img src="https://img.shields.io/github/v/release/BenjaminBiber/CCTV-Tray" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/BenjaminBiber/CCTV-Tray" alt="Lizenz"></a>
+</p>
 
-![CCTV Tray: vier Kanäle im Raster, einer davon ohne Signal](docs/screenshots/hero.png)
+Ein Klick aufs Tray-Icon, und unten rechts flackert der Wachmann-Monitor auf: Alle Webcams im Raster,
+mit Kanalnummer, Uhrzeit und Bildröhren-Charme. Fällt eine Kamera aus, gibt es ehrliches Schneegestöber.
+Und die eigene Webcam lässt sich mit einem Klick ins lokale Netz senden.
 
 > **English summary** – CCTV Tray is a small Windows tray app that turns your HLS webcams into a retro
 > surveillance monitor: click the tray icon and a flyout pops up in the bottom-right corner with a grid of
 > live feeds, on-screen display, scanlines, CRT curvature and a proper *NO SIGNAL* when a camera drops out.
-> Single view, sequencer, snapshots, stream discovery on web pages, global hotkey, autostart and
-> auto-update are included. Windows 10/11, .NET 10, MIT licensed.
+> Single view, sequencer, snapshots, stream discovery on web pages, streaming your own webcam to the LAN,
+> global hotkey, autostart and auto-update are included. Windows 10/11, .NET 10, MIT licensed.
 
-Ein Klick aufs Tray-Icon, und unten rechts flackert der Wachmann-Monitor auf: Alle Webcams im Raster,
-mit Kanalnummer, Uhrzeit und Bildröhren-Charme. Fällt eine Kamera aus, gibt es ehrliches Schneegestöber.
+![CCTV Tray: vier Kanäle im Raster, einer davon ohne Signal](docs/screenshots/hero.png)
+
+## Inhalt
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Installation](#installation)
+- [Bedienung](#bedienung)
+- [Eigene Kamera streamen](#eigene-kamera-streamen)
+- [Konfiguration](#konfiguration)
+- [Entwicklung](#entwicklung)
+- [Architektur](#architektur)
+- [Lizenz und Drittkomponenten](#lizenz-und-drittkomponenten)
 
 ## Features
 
@@ -24,12 +45,19 @@ mit Kanalnummer, Uhrzeit und Bildröhren-Charme. Fällt eine Kamera aus, gibt es
 - **Sequencer** – schaltet in der Einzelansicht reihum durch die Kanäle.
 - **Snapshot** – speichert das aktuelle Bild als PNG.
 - **Streams erkennen** – Webseite angeben, die App sammelt die HLS-Playlists ein, die die Seite lädt.
+- **Eigene Kamera streamen** – die eigene Webcam als HLS-Stream im lokalen Netz bereitstellen, geschützt durch einen geheimen Link.
 - **Sparsam** – nach dem Schließen läuft ein Nachlauf, danach werden Streams gestoppt und die WebView eingefroren.
 - **Komfort** – globaler Hotkey, Autostart mit Windows, Anpinnen, Größe ziehen, Auto-Update.
 
+## Screenshots
+
 | Raster | Einzelansicht | NO SIGNAL |
 |---|---|---|
-| ![Raster](docs/screenshots/grid.png) | ![Einzelansicht](docs/screenshots/single.png) | ![NO SIGNAL](docs/screenshots/nosignal.png) |
+| ![Raster](docs/screenshots/grid.png) | ![Einzelansicht mit Bedienleiste](docs/screenshots/single.png) | ![NO SIGNAL](docs/screenshots/nosignal.png) |
+
+| Tray-Menü | Eigene Kamera streamen (Testbild) |
+|---|---|
+| ![Tray-Menü](docs/screenshots/traymenu.png) | ![Stream-Dialog mit Testbild](docs/screenshots/stream.png) |
 
 | Einstellungen | Streams auf einer Webseite erkennen |
 |---|---|
@@ -47,7 +75,9 @@ Updates kommen automatisch aus GitHub Releases; „Nach Updates suchen“ im Tra
 ## Bedienung
 
 Linksklick aufs Tray-Icon öffnet und schließt das Flyout, Rechtsklick zeigt das Menü
-(Kameras, Darstellung, Einstellungen, Autostart, Konfiguration, Updates, Über, Beenden).
+(Monitor, Kameras, eigene Kamera streamen, Darstellung, Einstellungen, Autostart, Konfiguration, Updates, Über, Beenden).
+In der Einzelansicht blendet eine Mausbewegung die Bedienleiste ein (Anpinnen, Einstellungen, Schließen,
+Ton, Sequencer, Snapshot).
 
 | Taste | Im Raster | In der Einzelansicht |
 |---|---|---|
@@ -59,6 +89,46 @@ Linksklick aufs Tray-Icon öffnet und schließt das Flyout, Rechtsklick zeigt da
 | `M` | – | Ton an/aus |
 | `P` | – | Snapshot |
 | `Strg`+`Alt`+`K` (global, änderbar) | Flyout öffnen/schließen | Flyout öffnen/schließen |
+
+## Eigene Kamera streamen
+
+CCTV Tray kann die eigene Webcam als HLS-Stream ins lokale Netz senden – andere schauen mit CCTV Tray,
+VLC oder einem Browser mit HLS-Unterstützung zu. Alles Nötige (ein LGPL-ffmpeg) bringt der Installer mit.
+
+**Schritte**
+
+1. Rechtsklick aufs Tray-Icon → **Meine Kamera streamen…**
+2. Webcam, Mikrofon (Standard: „Kein Ton“ – ein Mikrofon wird nur nach ausdrücklicher Auswahl genutzt) und
+   Qualität (480p, 720p oder 1080p bei 15 fps; Standard 720p) wählen.
+3. **Senden starten** – nach wenigen Sekunden zeigt die Vorschau das Bild, das Tray-Icon bekommt einen roten
+   Punkt und der Tooltip zeigt die Zahl der Zuschauer.
+4. **Senden stoppen** im Dialog oder im Tray-Menü beendet die Übertragung; Webcam und Port werden sofort frei.
+   Das Schließen des Dialogs allein stoppt nicht.
+
+**Link teilen**
+
+Der Dialog zeigt den Link für Zuschauer in der Form `http://<LAN-IP>:<Port>/live/<Token>/index.m3u8`.
+**Link kopieren** (oder im Tray-Menü **Stream-Link kopieren**) legt ihn in die Zwischenablage. In einem
+anderen CCTV Tray trägt man ihn unter **Kameras verwalten…** wie jede andere Kamera ein. Hat der Rechner
+mehrere Netzwerkkarten, lässt sich die Adresse im Dialog wählen.
+
+**Firewall**
+
+Beim ersten Senden fragt Windows nach einer Freigabe. Damit andere Geräte zuschauen können, die Freigabe für
+**private Netzwerke** erteilen. In öffentlichen Netzen (Café, Hotel) blockiert die Firewall den Zugriff in der
+Regel – der Dialog weist darauf hin. Der Port (Standard `47110`) ist einstellbar; ist er belegt, bietet der
+Dialog den nächsten freien an.
+
+**Sicherheit**
+
+- **Nur LAN** – die App sendet ins lokale Netz, ohne Tunnel ins Internet und ohne Portfreigabe am Router.
+  Der Port ist nur geöffnet, solange gesendet wird.
+- **Token** – der Link enthält einen zufälligen, geheimen Token (≥ 128 Bit). Ohne gültigen Token antwortet die
+  App mit 404; es gibt kein Verzeichnislisting. Der Token bleibt über Neustarts gleich.
+- **Neuer Link** – erzeugt einen neuen Token. Der alte Link ist sofort ungültig, Zuschauer mit altem Link
+  verlieren das Bild. Das ist der Weg, einen weitergegebenen Link zurückzuziehen.
+- Die Übertragung läuft über HTTP ohne Verschlüsselung: Der Token schützt vor zufälligem Zugriff, nicht vor
+  Mitlesen im eigenen Netz.
 
 ## Konfiguration
 
@@ -74,13 +144,14 @@ beschreibt das JSON-Schema [`settings.schema.json`](specs/001-cctv-tray/contract
       "streamUrl": "https://example.org/hls/cam1/index.m3u8", "enabled": true }
   ],
   "appearance": { "colorLook": "original", "scanlines": true, "curvature": true },
-  "playback": { "graceSeconds": 60, "retrySeconds": 30, "sequencerSeconds": 10 }
+  "playback": { "graceSeconds": 60, "retrySeconds": 30, "sequencerSeconds": 10 },
+  "stream": { "quality": "720p", "port": 47110 }
 }
 ```
 
 Für Tests lässt sich der Ordner mit der Umgebungsvariable `CCTVTRAY_HOME` umbiegen.
 
-## Build aus dem Quellcode
+## Entwicklung
 
 Benötigt: .NET 10 SDK, Node.js 24 (nur für die JS-Tests), Windows.
 
@@ -91,7 +162,7 @@ node --test "src/CctvTray.App/Web/tests/*.test.mjs"
 dotnet run --project src/CctvTray.App -- --show
 ```
 
-### Entwicklung: gebündeltes ffmpeg
+### Gebündeltes ffmpeg
 
 Für das Senden der eigenen Webcam bringt die App ein LGPL-ffmpeg mit. Die Binärdateien sind nicht
 eingecheckt; [`tools/fetch-ffmpeg.ps1`](tools/fetch-ffmpeg.ps1) lädt die gepinnte Version (SHA-256 geprüft)
@@ -105,8 +176,13 @@ powershell -ExecutionPolicy Bypass -File tools/fetch-ffmpeg.ps1   # oder: pwsh t
 dotnet run --project src/CctvTray.App -- --dev-list-devices        # Webcams und Mikrofone ins Log schreiben
 ```
 
-Die Screenshots oben erzeugt [`tools/screenshot.ps1`](tools/screenshot.ps1) aus einem Debug-Build – nur mit
-CC-lizenzierten Test-Streams der Blender Foundation und einer absichtlich toten URL.
+### Bilder
+
+- [`tools/screenshot.ps1`](tools/screenshot.ps1) erzeugt die Screenshots aus einem Debug-Build – nur mit
+  CC-lizenzierten Test-Streams der Blender Foundation, einer absichtlich toten URL und der synthetischen
+  Testquelle von ffmpeg statt einer echten Webcam.
+- [`tools/make-logo.ps1`](tools/make-logo.ps1) erzeugt das Logo oben aus dem App-Icon und der Schrift VT323,
+  [`tools/make-icons.ps1`](tools/make-icons.ps1) die Icons selbst. Beide Skripte sind deterministisch.
 
 Releases baut GitHub Actions ([`release.yml`](.github/workflows/release.yml)), sobald `<Version>` in
 [`Directory.Build.props`](Directory.Build.props) auf `main` steigt. Änderungen stehen im [CHANGELOG](CHANGELOG.md).
@@ -117,9 +193,10 @@ Releases baut GitHub Actions ([`release.yml`](.github/workflows/release.yml)), s
 flowchart LR
   subgraph Host["CCTVTray.exe (WPF, .NET 10)"]
     Tray[Tray-Icon und Menü] --> Flyout[Flyout-Fenster]
-    Dialogs[Dialoge: Kameras, Erkennung, Einstellungen]
+    Dialogs[Dialoge: Kameras, Erkennung, Einstellungen, Stream]
     Proxy[Stream-Proxy<br/>HttpClient + Cookies pro Kamera]
     Core[CctvTray.Core<br/>Settings, Lebenszyklus, Platzierung]
+    Sender[Eigener Stream<br/>ffmpeg + HTTP-Server im LAN]
     Updates[Velopack-Updates]
   end
   subgraph Web["WebView2: monitor.html"]
@@ -130,25 +207,30 @@ flowchart LR
   Web <-- "postMessage-Bridge" --> Flyout
   Hls -- "WebResourceRequested" --> Proxy
   Proxy --> Cams[(HLS-Kameras)]
+  Dialogs --> Sender
+  Sender --> Viewers[(Zuschauer im LAN)]
   Updates --> GH[(GitHub Releases)]
   Tray --> Core
 ```
 
 Der Host hält genau eine WebView2. Alle HLS-Anfragen der Web-Oberfläche laufen über den Proxy im Host,
 weil viele Kameras keine CORS-Header senden und Sitzungs-Cookies setzen. Details und Entscheidungen:
-[`plan.md`](specs/001-cctv-tray/plan.md) und [`research.md`](specs/001-cctv-tray/research.md).
+[`plan.md`](specs/001-cctv-tray/plan.md), [`research.md`](specs/001-cctv-tray/research.md) und für das
+eigene Streaming [`specs/002-eigener-stream/plan.md`](specs/002-eigener-stream/plan.md).
 
-## Danksagungen
+## Lizenz und Drittkomponenten
 
-- [hls.js](https://github.com/video-dev/hls.js) für das Abspielen von HLS im Browser.
-- [VT323](https://fonts.google.com/specimen/VT323) von Peter Hull für die Terminal-Schrift.
+[MIT](LICENSE) © 2026 Benjamin Biber
+
+Mitgeliefert bzw. verwendet:
+
+- [hls.js](https://github.com/video-dev/hls.js) (Apache 2.0) für das Abspielen von HLS im Browser.
+- [VT323](https://fonts.google.com/specimen/VT323) von Peter Hull (SIL Open Font License 1.1) für die Terminal-Schrift.
+- [Material Icons](https://fonts.google.com/icons) von Google (Apache 2.0) für die Symbole.
+- [FFmpeg](https://ffmpeg.org/) als LGPL-Build (LGPL v3, ohne GPL- und nonfree-Teile) für das Senden der eigenen Webcam.
 - [H.NotifyIcon](https://github.com/HavenDV/H.NotifyIcon), [Velopack](https://velopack.io),
   [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) und [Serilog](https://serilog.net).
 - Der Blender Foundation für *Big Buck Bunny* und *Tears of Steel* (CC BY 3.0), die in den Screenshots laufen,
   sowie [Mux](https://test-streams.mux.dev) und [Unified Streaming](https://demo.unified-streaming.com) für die Test-Streams.
 
-Alle Lizenzen: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Sicherheitslücken bitte nach [SECURITY.md](SECURITY.md) melden.
-
-## Lizenz
-
-[MIT](LICENSE) © 2026 Benjamin Biber
+Alle Lizenztexte: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Sicherheitslücken bitte nach [SECURITY.md](SECURITY.md) melden.
