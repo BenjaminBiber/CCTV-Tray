@@ -232,9 +232,9 @@ description: "Task list for CCTV Tray – Retro-Überwachungsmonitor für HLS-We
 
 - [x] T079 [P] Write `README.md` (Zweck, Screenshot, Installation, Bedienung, Konfigurationsdatei mit Verweis auf contracts/settings.schema.json, Build/Test, Lizenzen von Drittkomponenten) in the repository root
 - [x] T080 Measure performance per quickstart.md V20 (4 × 1080p, CPU < 15 %) and proxy throughput; tune hls.js-Konfiguration in `src/CctvTray.App/Web/wwwroot/js/tile.js` and streaming in `src/CctvTray.App/Web/StreamProxyHandler.cs`, if needed; record results in `specs/001-cctv-tray/checklists/validation.md`
-- [ ] T081 GitHub repository `BenjaminBiber/CCTV-Tray` exists (vorab angelegt); set `UpdateRepoUrl` in `src/CctvTray.App/CctvTray.App.csproj`, raise `<Version>` in `Directory.Build.props` to `0.1.0`, then `0.1.1`, and verify install + update (quickstart.md V19, SC-008)
+- [ ] T081 GitHub repository `BenjaminBiber/CCTV-Tray` exists (vorab angelegt); set `UpdateRepoUrl` in `src/CctvTray.App/CctvTray.App.csproj`, raise `<Version>` in `Directory.Build.props` to `0.1.0`, then `0.1.1`, and verify install + update (quickstart.md V19, SC-008) — Teil 1 erledigt (UpdateRepoUrl gesetzt, `<Version>` 0.1.0, lokaler `vpk pack` erzeugt den Installer); offen: Release auf GitHub, `0.1.1` und Update-Prüfung nach dem Release
 - [x] T082 Security review of `src/CctvTray.App/Web/StreamProxyHandler.cs`, `src/CctvTray.App/Web/BridgeDispatcher.cs`, `src/CctvTray.App/Web/WebViewHost.cs`, `src/CctvTray.App/Discovery/StreamDiscoveryService.cs` against Constitution Prinzip IV (Whitelist, Source-Prüfung, Navigationssperre, keine Cookie-Lecks zwischen Discovery und Wiedergabe, CSP in `monitor.html`/`preview.html`)
-- [ ] T083 Run all quickstart.md scenarios V1–V20 and the 7-day endurance test (SC-006: RAM < 300 MB, keine `Fatal`-Logs); record results in `specs/001-cctv-tray/checklists/validation.md`
+- [ ] T083 Run all quickstart.md scenarios V1–V20 and the 7-day endurance test (SC-006: RAM < 300 MB, keine `Fatal`-Logs); record results in `specs/001-cctv-tray/checklists/validation.md` — Szenarien V1–V18 und V20 sind dort erfasst (V19 und der 7-Tage-Test sind offen, sie laufen nach dem Release)
 
 ---
 
