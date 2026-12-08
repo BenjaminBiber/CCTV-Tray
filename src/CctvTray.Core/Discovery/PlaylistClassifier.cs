@@ -10,6 +10,27 @@ public static class PlaylistClassifier
     private const string StreamInfTag = "#EXT-X-STREAM-INF";
     private const string MediaTag = "#EXT-X-MEDIA:";
 
+    private static readonly string[] PlaylistContentTypes =
+        ["application/vnd.apple.mpegurl", "application/x-mpegurl", "audio/mpegurl", "audio/x-mpegurl"];
+
+    /// <summary>Ob eine mitgeschnittene Anfrage nach einer Playlist aussieht (http/https, Pfad endet auf <c>.m3u8</c>).</summary>
+    /// <param name="url">Adresse der Anfrage.</param>
+    public static bool IsPlaylistRequest(Uri url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        return url.IsAbsoluteUri
+               && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps)
+               && url.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Ob ein <c>Content-Type</c> eine HLS-Playlist kennzeichnet.</summary>
+    /// <param name="contentType">Wert des Headers, auch mit Parametern wie <c>charset</c>.</param>
+    public static bool IsPlaylistContentType(string? contentType)
+    {
+        var mediaType = contentType?.Split(';', 2)[0].Trim() ?? "";
+        return PlaylistContentTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>Ob der Inhalt eine HLS-Playlist ist (beginnt mit <c>#EXTM3U</c>).</summary>
     /// <param name="content">Inhalt der Antwort.</param>
     public static bool IsPlaylist(string content)
