@@ -9,6 +9,8 @@ namespace CctvTray.Core.Streaming;
 /// </summary>
 public sealed partial class StreamSession : IAsyncDisposable
 {
+    private const string LockFileName = ".lock";
+
     private readonly Func<IReadOnlyList<string>, IStreamEncoder> _startEncoder;
     private readonly ILoggerFactory _loggers;
     private readonly ILogger _logger;
@@ -19,6 +21,7 @@ public sealed partial class StreamSession : IAsyncDisposable
     private IStreamEncoder? _encoder;
     private StreamHttpServer? _server;
     private string? _directory;
+    private FileStream? _directoryLock;
 
     /// <summary>Erzeugt eine gestoppte Sitzung.</summary>
     /// <param name="startEncoder">Startet den Encoder mit der Argumentliste; darf werfen, wenn das nicht gelingt.</param>
@@ -68,7 +71,10 @@ public sealed partial class StreamSession : IAsyncDisposable
     /// <param name="token">Neuer Token.</param>
     public void ChangeToken(string token) => _server?.ChangeToken(token);
 
-    /// <summary>Löscht verwaiste Arbeitsordner früherer Läufe (beim App-Start, wenn noch keine Sitzung läuft).</summary>
+    /// <summary>
+    /// Löscht verwaiste Arbeitsordner früherer Läufe (beim App-Start). Ordner, deren Sperrdatei eine laufende
+    /// Sitzung hält (z. B. einer zweiten Instanz mit eigenem <c>CCTVTRAY_HOME</c>), bleiben unangetastet.
+    /// </summary>
     /// <param name="workRoot">Elternordner der Arbeitsordner.</param>
     /// <returns>Anzahl der gelöschten Ordner.</returns>
     public static int DeleteStaleDirectories(string workRoot)
@@ -82,7 +88,7 @@ public sealed partial class StreamSession : IAsyncDisposable
         var deleted = 0;
         foreach (var dir in System.IO.Directory.EnumerateDirectories(workRoot))
         {
-            if (TryDelete(dir))
+            if (!IsLocked(dir) && TryDelete(dir))
             {
                 deleted++;
             }
@@ -122,6 +128,7 @@ public sealed partial class StreamSession : IAsyncDisposable
                 var directory = Path.Combine(request.WorkRoot, Guid.NewGuid().ToString("N"));
                 System.IO.Directory.CreateDirectory(directory);
                 _directory = directory;
+                _directoryLock = new FileStream(Path.Combine(directory, LockFileName), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
 
                 Viewers.Reset();
                 _server = new StreamHttpServer(
@@ -327,6 +334,12 @@ public sealed partial class StreamSession : IAsyncDisposable
         Viewers.Reset();
         var directory = _directory;
         _directory = null;
+        if (_directoryLock is not null)
+        {
+            await _directoryLock.DisposeAsync().ConfigureAwait(false);
+            _directoryLock = null;
+        }
+
         if (directory is not null)
         {
             // ffmpeg kann Dateien kurz nach dem Ende noch halten.
@@ -446,6 +459,24 @@ public sealed partial class StreamSession : IAsyncDisposable
             {
                 // Der zweite Versuch überschreibt die Dateien ohnehin.
             }
+        }
+    }
+
+    private static bool IsLocked(string directory)
+    {
+        var path = Path.Combine(directory, LockFileName);
+        try
+        {
+            using var probe = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true;
         }
     }
 

@@ -323,4 +323,20 @@ public sealed class StreamSessionTests : IAsyncDisposable
         Assert.Empty(Directory.EnumerateDirectories(_root));
         Assert.Equal(0, StreamSession.DeleteStaleDirectories(Path.Combine(_root, "fehlt")));
     }
+
+    [Fact]
+    public async Task DeleteStaleDirectories_KeepsDirectoryOfRunningSession()
+    {
+        var session = Session();
+        Assert.True(await session.StartAsync(Request(), Ct));
+        var active = session.Directory!;
+        File.WriteAllText(Path.Combine(active, "index.m3u8"), "#EXTM3U");
+        Directory.CreateDirectory(Path.Combine(_root, "alt"));
+
+        Assert.Equal(1, StreamSession.DeleteStaleDirectories(_root));
+
+        Assert.True(File.Exists(Path.Combine(active, "index.m3u8")));
+        await session.StopAsync("Senden stoppen", Ct);
+        Assert.False(Directory.Exists(active));
+    }
 }
