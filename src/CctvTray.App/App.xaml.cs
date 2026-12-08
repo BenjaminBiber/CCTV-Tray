@@ -42,6 +42,10 @@ public partial class App : Application
     private bool _hotkeyConflictNotified;
     private SettingsWindow? _settingsWindow;
     private AboutWindow? _aboutWindow;
+#if DEBUG
+    private bool _devReopen;
+    private readonly HashSet<string> _devReopened = [];
+#endif
     private CamerasWindow? _camerasWindow;
 
     /// <summary>
@@ -162,6 +166,14 @@ public partial class App : Application
         {
             // Für tools/screenshot.ps1: Einstellungen ohne Tray-Rechtsklick öffnen.
             Dispatcher.BeginInvoke(OpenSettings, DispatcherPriority.ApplicationIdle);
+        }
+
+        _devReopen = e.Args.Contains("--dev-reopen");
+
+        if (e.Args.Contains("--dev-about"))
+        {
+            // Für tools/verify-dialogs.ps1: „Über“ ohne Tray-Rechtsklick öffnen.
+            Dispatcher.BeginInvoke(OpenAbout, DispatcherPriority.ApplicationIdle);
         }
 
         if (e.Args.Contains("--selftest-crash"))
@@ -405,9 +417,14 @@ public partial class App : Application
 
         _flyout.Hide();
         _settingsWindow = new SettingsWindow(new SettingsViewModel(_settings));
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Closed += (_, _) =>
+        {
+            _settingsWindow = null;
+            OnDialogClosed("Einstellungen", OpenSettings);
+        };
         _settingsWindow.Show();
         _settingsWindow.Activate();
+        _logger.LogInformation("Dialog Einstellungen geöffnet");
     }
 
     private void OpenCameras()
@@ -426,7 +443,11 @@ public partial class App : Application
             _settings,
             _services.GetRequiredService<StreamDiscoveryService>(),
             _services.GetRequiredService<ILogger<CamerasWindow>>());
-        _camerasWindow.Closed += (_, _) => _camerasWindow = null;
+        _camerasWindow.Closed += (_, _) =>
+        {
+            _camerasWindow = null;
+            OnDialogClosed("Kameraverwaltung", OpenCameras);
+        };
         _camerasWindow.Show();
         _camerasWindow.Activate();
         _logger.LogInformation("Kameraverwaltung geöffnet ({Count} Kameras, gesperrt {Locked})", _settings.Current.Cameras.Count, _settings.IsFileInvalid);
@@ -441,9 +462,27 @@ public partial class App : Application
         }
 
         _aboutWindow = new AboutWindow();
-        _aboutWindow.Closed += (_, _) => _aboutWindow = null;
+        _aboutWindow.Closed += (_, _) =>
+        {
+            _aboutWindow = null;
+            OnDialogClosed("Über", OpenAbout);
+        };
         _aboutWindow.Show();
         _aboutWindow.Activate();
+        _logger.LogInformation("Dialog Über geöffnet");
+    }
+
+    private void OnDialogClosed(string name, Action reopen)
+    {
+        _logger.LogInformation("Dialog {Name} geschlossen", name);
+#if DEBUG
+        // Für tools/verify-dialogs.ps1: jeden Dialog nach dem ersten Schließen einmal erneut öffnen.
+        if (_devReopen && _devReopened.Add(name))
+        {
+            _ = Task.Delay(TimeSpan.FromSeconds(2)).ContinueWith(
+                _ => Dispatcher.BeginInvoke(reopen, DispatcherPriority.ApplicationIdle), TaskScheduler.Default);
+        }
+#endif
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
