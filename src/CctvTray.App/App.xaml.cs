@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using CctvTray.App.Flyout;
 using CctvTray.App.Tray;
 #if DEBUG
 using CctvTray.App.Web;
@@ -16,6 +17,7 @@ public partial class App : Application
 {
     private readonly ILogger<App> _logger;
     private readonly TrayIconService _tray;
+    private readonly FlyoutController _flyout;
     private readonly IServiceProvider _services;
 
     /// <summary>
@@ -23,11 +25,13 @@ public partial class App : Application
     /// </summary>
     /// <param name="logger">Logger der Anwendung.</param>
     /// <param name="tray">Tray-Icon-Dienst.</param>
+    /// <param name="flyout">Flyout, das der Tray-Linksklick umschaltet.</param>
     /// <param name="services">Dienste für später erzeugte Fenster und Prüfungen.</param>
-    public App(ILogger<App> logger, TrayIconService tray, IServiceProvider services)
+    public App(ILogger<App> logger, TrayIconService tray, FlyoutController flyout, IServiceProvider services)
     {
         _logger = logger;
         _tray = tray;
+        _flyout = flyout;
         _services = services;
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         DispatcherUnhandledException += OnDispatcherUnhandledException;
@@ -41,6 +45,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         _tray.ExitRequested += (_, _) => Shutdown(0);
+        _tray.LeftClicked += (_, _) => _flyout.Toggle();
         _tray.Show();
 
 #if DEBUG
@@ -53,15 +58,21 @@ public partial class App : Application
         {
             _ = _services.GetRequiredService<DevProxyCheck>().RunAsync(this);
         }
+
+        if (e.Args.Contains(DevToggleTest.Argument))
+        {
+            _ = _services.GetRequiredService<DevToggleTest>().RunAsync(this, e.Args);
+        }
 #endif
     }
 
     /// <summary>
-    /// Entfernt das Tray-Icon beim Beenden.
+    /// Schließt das Flyout und entfernt das Tray-Icon beim Beenden.
     /// </summary>
     /// <param name="e">Exit-Argumente.</param>
     protected override void OnExit(ExitEventArgs e)
     {
+        _flyout.Dispose();
         _tray.Dispose();
         base.OnExit(e);
     }

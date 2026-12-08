@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
+using CctvTray.App.Platform;
+using CctvTray.Core.Placement;
 using H.NotifyIcon;
 using H.NotifyIcon.Core;
 using Microsoft.Extensions.Logging;
@@ -68,6 +70,20 @@ public sealed class TrayIconService : IDisposable
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         _icon.ForceCreate(enablesEfficiencyMode: false);
         _logger.LogInformation("Tray-Icon erstellt");
+    }
+
+    /// <summary>
+    /// Ermittelt das Bildschirmrechteck des Icons in physischen Pixeln.
+    /// </summary>
+    /// <returns>Rechteck oder <c>null</c>, wenn das Icon fehlt oder im Überlauf-Bereich liegt.</returns>
+    public PixelRect? TryGetIconRect()
+    {
+        if (_icon?.TrayIcon is not { } trayIcon)
+        {
+            return null;
+        }
+
+        return NotifyIconRect.TryGet(trayIcon.WindowHandle, 0, trayIcon.Id);
     }
 
     /// <summary>

@@ -125,7 +125,9 @@ widerspricht der Klärung „Monitor mit Tray-Icon“. Verworfen.
   *nicht* erneut.
 - Pin an → `Topmost = true`, Deaktivierung wird ignoriert. Pin aus → `Topmost = false`
   (Flyout bleibt offen, bis der Fokus wechselt).
-- Öffnen: `Show()` + `Activate()` + `SetForegroundWindow`. Das Fenster ist rahmenlos
+- Öffnen: `Show()` + `Activate()` + `SetForegroundWindow`; davor kurz `Topmost = true/false`, damit das
+  Fenster auch ohne Vordergrundrecht (Öffnen per Code oder Hotkey) vor anderen Fenstern liegt.
+  Esc im Raster meldet das Web als `flyout.close` (contracts/webview-bridge.md). Das Fenster ist rahmenlos
   (`WindowStyle=None`, `ResizeMode=CanResize` mit `WindowChrome` für die Resize-Griffe nur oben,
   links und oben links), `ShowInTaskbar=false` und hat den Stil `WS_EX_TOOLWINDOW` (nicht in Alt+Tab).
 - Resize: Das Seitenverhältnis von 16:9 wird in `WM_SIZING` erzwungen. Die rechte bzw. untere
