@@ -1,0 +1,11 @@
+#EXTM3U
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:4
+#EXT-X-MEDIA-SEQUENCE:1000
+#EXTINF:3.96,
+seg_1000.ts?sid=42
+#EXTINF:4.0,
+../other/seg_1001.ts
+#EXT-X-DISCONTINUITY
+#EXTINF:4.0,
+https://cam.example/hls/cam1/seg_1002.ts
