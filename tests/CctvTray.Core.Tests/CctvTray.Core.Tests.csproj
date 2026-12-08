@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <None Include="Discovery\Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Streaming\Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
