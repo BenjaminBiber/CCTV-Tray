@@ -6,6 +6,7 @@
     <AssemblyName>CCTVTray</AssemblyName>
     <RootNamespace>CctvTray.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
