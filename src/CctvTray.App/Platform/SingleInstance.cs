@@ -26,6 +26,9 @@ public sealed class SingleInstance : IDisposable
     /// <summary>Eine weitere Instanz hat <c>show</c> geschickt (auf einem Threadpool-Thread).</summary>
     public event EventHandler? ShowRequested;
 
+    /// <summary>Eine weitere Instanz hat ein weitergeleitetes Debug-Argument geschickt (<see cref="DevMode.ForwardedArguments"/>).</summary>
+    public event EventHandler<string>? DevMessageReceived;
+
     /// <summary>
     /// Versucht, die erste Instanz zu werden.
     /// </summary>
@@ -46,14 +49,21 @@ public sealed class SingleInstance : IDisposable
     /// Schickt der laufenden Instanz <c>show</c>.
     /// </summary>
     /// <returns><see langword="true"/>, wenn die Nachricht zugestellt wurde.</returns>
-    public static bool SignalShow()
+    public static bool SignalShow() => Signal(ShowMessage);
+
+    /// <summary>
+    /// Schickt der laufenden Instanz eine Nachricht.
+    /// </summary>
+    /// <param name="message"><see cref="ShowMessage"/> oder ein Argument aus <see cref="DevMode.ForwardedArguments"/>.</param>
+    /// <returns><see langword="true"/>, wenn die Nachricht zugestellt wurde.</returns>
+    public static bool Signal(string message)
     {
         try
         {
             using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
             client.Connect(3000);
             using var writer = new StreamWriter(client);
-            writer.WriteLine(ShowMessage);
+            writer.WriteLine(message);
             return true;
         }
         catch (Exception ex) when (ex is TimeoutException or IOException)
@@ -95,6 +105,10 @@ public sealed class SingleInstance : IDisposable
                 if (line == ShowMessage)
                 {
                     ShowRequested?.Invoke(this, EventArgs.Empty);
+                }
+                else if (line is not null && DevMode.IsEnabled && DevMode.ForwardedArguments.Contains(line))
+                {
+                    DevMessageReceived?.Invoke(this, line);
                 }
             }
             catch (OperationCanceledException)

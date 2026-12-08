@@ -36,6 +36,13 @@ public static class Program
         using var instance = SingleInstance.TryAcquire();
         if (instance is null)
         {
+            // Debug-Argumente wie --dev-stream-stop gehen an die laufende Instanz statt „show“.
+            var devMessage = DevMode.ForwardedMessage(args);
+            if (devMessage is not null)
+            {
+                return SingleInstance.Signal(devMessage) ? 0 : 1;
+            }
+
             if (!args.Contains(AutostartService.Argument))
             {
                 SingleInstance.SignalShow();
@@ -77,6 +84,10 @@ public static class Program
             builder.Services.AddSingleton<UpdateService>();
             builder.Services.AddSingleton<StreamDiscoveryService>();
             builder.Services.AddSingleton<DeviceCatalog>();
+            builder.Services.AddSingleton<JobObject>();
+            builder.Services.AddSingleton<EncoderProbe>();
+            builder.Services.AddSingleton<StreamSessionService>();
+            builder.Services.AddHostedService(sp => sp.GetRequiredService<StreamSessionService>());
 #if DEBUG
             builder.Services.AddTransient<DevListDevices>();
             builder.Services.AddTransient<DevDiscover>();
