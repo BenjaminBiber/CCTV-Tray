@@ -7,10 +7,8 @@ using CctvTray.App.Tray;
 using CctvTray.App.Updates;
 using CctvTray.Core.Playback;
 using CctvTray.Core.Settings;
-#if DEBUG
 using CctvTray.App.Web;
 using Microsoft.Extensions.DependencyInjection;
-#endif
 using Microsoft.Extensions.Logging;
 
 namespace CctvTray.App;
@@ -43,6 +41,7 @@ public partial class App : Application
     private bool _hotkeyConflictNotified;
     private SettingsWindow? _settingsWindow;
     private AboutWindow? _aboutWindow;
+    private CamerasWindow? _camerasWindow;
 
     /// <summary>
     /// Erzeugt die Anwendung mit ihren Diensten.
@@ -92,7 +91,7 @@ public partial class App : Application
         base.OnStartup(e);
         var menu = new TrayMenu(() => _autostart.IsEnabled, () => _settings.Current.Appearance);
         menu.OpenRequested += (_, _) => _flyout.Show();
-        menu.CamerasRequested += (_, _) => OpenConfigFile();
+        menu.CamerasRequested += (_, _) => OpenCameras();
         menu.AppearanceChanged += (_, appearance) => SaveAppearance(appearance);
         menu.SettingsRequested += (_, _) => OpenSettings();
         menu.AutostartToggled += (_, enabled) => SetAutostart(enabled);
@@ -106,7 +105,7 @@ public partial class App : Application
         _tray.Show(menu);
 
         _flyout.SettingsRequested += (_, _) => OpenSettings();
-        _flyout.CamerasRequested += (_, _) => OpenConfigFile();
+        _flyout.CamerasRequested += (_, _) => OpenCameras();
         _flyout.TileStateChanged += (_, tile) =>
         {
             if (_live.Update(tile.CameraId, tile.State))
@@ -150,6 +149,12 @@ public partial class App : Application
         {
             SetAutostart(false);
             _logger.LogInformation("Autostart-Prüfung: IsEnabled={Enabled}", _autostart.IsEnabled);
+        }
+
+        if (e.Args.Contains("--dev-cameras"))
+        {
+            // Für das UI-Automation-Prüfskript: Kameraverwaltung ohne Tray-Rechtsklick öffnen.
+            Dispatcher.BeginInvoke(OpenCameras, DispatcherPriority.ApplicationIdle);
         }
 
         if (e.Args.Contains("--selftest-crash"))
@@ -336,6 +341,27 @@ public partial class App : Application
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();
+    }
+
+    private void OpenCameras()
+    {
+        if (_camerasWindow is not null)
+        {
+            _camerasWindow.Activate();
+            return;
+        }
+
+        _flyout.Hide();
+        _camerasWindow = new CamerasWindow(
+            new CamerasViewModel(_settings),
+            _services.GetRequiredService<WebViewHost>(),
+            _services.GetRequiredService<StreamProxyHandler>().Whitelist,
+            _settings,
+            _services.GetRequiredService<ILogger<CamerasWindow>>());
+        _camerasWindow.Closed += (_, _) => _camerasWindow = null;
+        _camerasWindow.Show();
+        _camerasWindow.Activate();
+        _logger.LogInformation("Kameraverwaltung geöffnet ({Count} Kameras, gesperrt {Locked})", _settings.Current.Cameras.Count, _settings.IsFileInvalid);
     }
 
     private void OpenAbout()
