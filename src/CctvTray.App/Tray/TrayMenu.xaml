@@ -14,6 +14,12 @@
     <MenuItem x:Name="StreamItem" Header="Meine Kamera streamen…" Click="OnStream">
         <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE307;" /></MenuItem.Icon>
     </MenuItem>
+    <MenuItem x:Name="StopStreamItem" Header="Senden stoppen" FontWeight="Bold" Visibility="Collapsed" Click="OnStopStream">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xEF71;" /></MenuItem.Icon>
+    </MenuItem>
+    <MenuItem x:Name="CopyLinkItem" Header="Stream-Link kopieren" Visibility="Collapsed" Click="OnCopyLink">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE157;" /></MenuItem.Icon>
+    </MenuItem>
     <MenuItem x:Name="AppearanceItem" Header="Darstellung">
         <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE40A;" /></MenuItem.Icon>
         <MenuItem x:Name="LookItem" Header="Farb-Look">
