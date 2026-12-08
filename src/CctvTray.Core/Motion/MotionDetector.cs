@@ -1,0 +1,218 @@
+namespace CctvTray.Core.Motion;
+
+/// <summary>
+/// Bilddifferenz-Detektor für Grau-Frames 160×90 (specs/003 plan.md › MotionDetector): 3×3-Box-Blur,
+/// Differenz gegen ein exponentiell gemitteltes Hintergrundmodell, Ignorier-Zonen, Lichtwechsel-Schutz,
+/// Start nach 2 Frames über der Schwelle und Ende nach 5 s darunter. Deterministisch; nach dem Konstruktor
+/// keine Allokation pro Frame. Nicht threadsicher.
+/// </summary>
+public sealed class MotionDetector
+{
+    /// <summary>Breite eines Analyse-Frames.</summary>
+    public const int FrameWidth = 160;
+
+    /// <summary>Höhe eines Analyse-Frames.</summary>
+    public const int FrameHeight = 90;
+
+    /// <summary>Bytes pro Frame (8 bit Grau).</summary>
+    public const int FrameSize = FrameWidth * FrameHeight;
+
+    /// <summary>Lernrate des Hintergrundmodells ohne Bewegung.</summary>
+    public const double IdleAlpha = 0.05;
+
+    /// <summary>Lernrate des Hintergrundmodells während einer Bewegung.</summary>
+    public const double ActiveAlpha = 0.01;
+
+    /// <summary>Ab diesem Anteil geänderter Fläche gilt ein Frame als Lichtwechsel.</summary>
+    public const double LightChangeFraction = 0.6;
+
+    /// <summary>Frames in Folge über der Schwelle bis <see cref="MotionTransition.MotionStarted"/>.</summary>
+    public const int FramesToStart = 2;
+
+    /// <summary>Aufwärmphase nach Start, Reset oder Lichtwechsel.</summary>
+    public static readonly TimeSpan WarmUp = TimeSpan.FromSeconds(3);
+
+    /// <summary>Ruhezeit bis <see cref="MotionTransition.MotionEnded"/>.</summary>
+    public static readonly TimeSpan EndAfter = TimeSpan.FromSeconds(5);
+
+    private readonly float[] _background = new float[FrameSize];
+    private readonly byte[] _blurred = new byte[FrameSize];
+    private readonly ZoneMask _mask;
+    private readonly int _evaluated;
+    private readonly SensitivityProfile _profile;
+
+    private bool _initialized;
+    private TimeSpan _warmUpUntil;
+    private bool _active;
+    private int _aboveInRow;
+    private TimeSpan _lastAbove;
+
+    /// <summary>Erzeugt einen Detektor.</summary>
+    /// <param name="sensitivity">Empfindlichkeit 1–10.</param>
+    /// <param name="mask">Ignorier-Zonen; <c>null</c> = keine.</param>
+    public MotionDetector(int sensitivity, ZoneMask? mask = null)
+    {
+        _profile = SensitivityProfile.For(sensitivity);
+        _mask = mask ?? new ZoneMask(null);
+        if (_mask.Width != FrameWidth || _mask.Height != FrameHeight)
+        {
+            throw new ArgumentException($"Die Maske muss {FrameWidth}×{FrameHeight} groß sein.", nameof(mask));
+        }
+
+        _evaluated = FrameSize - _mask.IgnoredCount;
+    }
+
+    /// <summary>Schwellen, mit denen der Detektor arbeitet.</summary>
+    public SensitivityProfile Profile => _profile;
+
+    /// <summary>Läuft gerade eine Bewegung?</summary>
+    public bool IsActive => _active;
+
+    /// <summary>
+    /// Verwirft das Hintergrundmodell, z. B. nach einer Diskontinuität im Stream. Der nächste Frame baut es neu auf,
+    /// danach folgt die Aufwärmphase. Eine laufende Bewegung endet ohne eigene Meldung.
+    /// </summary>
+    public void Reset()
+    {
+        _initialized = false;
+        _active = false;
+        _aboveInRow = 0;
+    }
+
+    /// <summary>Analysiert einen Frame.</summary>
+    /// <param name="frame">Grauwerte zeilenweise, genau <see cref="FrameSize"/> Bytes.</param>
+    /// <param name="timestamp">Zeitstempel des Frames (monoton steigend, beliebiger Nullpunkt).</param>
+    /// <returns>Ergebnis des Frames.</returns>
+    public MotionFrameResult Process(ReadOnlySpan<byte> frame, TimeSpan timestamp)
+    {
+        if (frame.Length != FrameSize)
+        {
+            throw new ArgumentException($"Ein Frame muss {FrameSize} Bytes groß sein.", nameof(frame));
+        }
+
+        Blur(frame, _blurred);
+
+        if (!_initialized)
+        {
+            Rebuild(timestamp);
+            return new MotionFrameResult(false, 0, null, MotionTransition.None, false, true);
+        }
+
+        var threshold = _profile.PixelThreshold;
+        int changed = 0, minX = FrameWidth, minY = FrameHeight, maxX = -1, maxY = -1;
+        for (var y = 0; y < FrameHeight; y++)
+        {
+            var row = y * FrameWidth;
+            for (var x = 0; x < FrameWidth; x++)
+            {
+                var i = row + x;
+                if (_mask.IsIgnored(i) || Math.Abs(_blurred[i] - _background[i]) < threshold)
+                {
+                    continue;
+                }
+
+                changed++;
+                minX = Math.Min(minX, x);
+                maxX = Math.Max(maxX, x);
+                minY = Math.Min(minY, y);
+                maxY = Math.Max(maxY, y);
+            }
+        }
+
+        var fraction = _evaluated == 0 ? 0 : changed / (double)_evaluated;
+
+        if (fraction > LightChangeFraction)
+        {
+            var wasActive = _active;
+            Reset();
+            Rebuild(timestamp);
+            return new MotionFrameResult(
+                false, fraction, null, wasActive ? MotionTransition.MotionEnded : MotionTransition.None, true, true);
+        }
+
+        UpdateBackground(_active ? ActiveAlpha : IdleAlpha);
+        MotionBox? box = changed == 0
+            ? null
+            : new MotionBox(
+                minX / (double)FrameWidth,
+                minY / (double)FrameHeight,
+                (maxX - minX + 1) / (double)FrameWidth,
+                (maxY - minY + 1) / (double)FrameHeight);
+
+        if (timestamp < _warmUpUntil)
+        {
+            return new MotionFrameResult(false, fraction, box, MotionTransition.None, false, true);
+        }
+
+        var transition = MotionTransition.None;
+        if (changed > 0 && fraction >= _profile.MinAreaFraction)
+        {
+            _aboveInRow++;
+            _lastAbove = timestamp;
+            if (!_active && _aboveInRow >= FramesToStart)
+            {
+                _active = true;
+                transition = MotionTransition.MotionStarted;
+            }
+        }
+        else
+        {
+            _aboveInRow = 0;
+            if (_active && timestamp - _lastAbove >= EndAfter)
+            {
+                _active = false;
+                transition = MotionTransition.MotionEnded;
+            }
+        }
+
+        return new MotionFrameResult(_active, fraction, box, transition, false, false);
+    }
+
+    private void Rebuild(TimeSpan timestamp)
+    {
+        for (var i = 0; i < FrameSize; i++)
+        {
+            _background[i] = _blurred[i];
+        }
+
+        _initialized = true;
+        _active = false;
+        _aboveInRow = 0;
+        _warmUpUntil = timestamp + WarmUp;
+    }
+
+    private void UpdateBackground(double alpha)
+    {
+        var a = (float)alpha;
+        for (var i = 0; i < FrameSize; i++)
+        {
+            _background[i] += (_blurred[i] - _background[i]) * a;
+        }
+    }
+
+    private static void Blur(ReadOnlySpan<byte> source, byte[] target)
+    {
+        for (var y = 0; y < FrameHeight; y++)
+        {
+            var y0 = Math.Max(0, y - 1);
+            var y1 = Math.Min(FrameHeight - 1, y + 1);
+            for (var x = 0; x < FrameWidth; x++)
+            {
+                var x0 = Math.Max(0, x - 1);
+                var x1 = Math.Min(FrameWidth - 1, x + 1);
+                int sum = 0, count = 0;
+                for (var yy = y0; yy <= y1; yy++)
+                {
+                    var row = yy * FrameWidth;
+                    for (var xx = x0; xx <= x1; xx++)
+                    {
+                        sum += source[row + xx];
+                        count++;
+                    }
+                }
+
+                target[(y * FrameWidth) + x] = (byte)((sum + (count / 2)) / count);
+            }
+        }
+    }
+}
