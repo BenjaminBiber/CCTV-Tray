@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using CctvTray.App.Snapshots;
 using CctvTray.Core.Bridge;
 using CctvTray.Core.Settings;
 using Microsoft.Extensions.Logging;
@@ -16,7 +17,8 @@ namespace CctvTray.App.Web;
 /// solange das Flyout noch nicht verdrahtet ist. Sendet nach <c>ready</c> die Kameras aus
 /// <c>settings.json</c> als <c>config</c> plus <c>streams.start</c> und loggt jedes <c>tile.state</c>
 /// mit der Zeit seit dem Start. Optional: <c>--dev-screenshot=&lt;datei.png&gt;</c> und
-/// <c>--dev-exit-after=&lt;sekunden&gt;</c> (Screenshot kurz vor dem Beenden).
+/// <c>--dev-exit-after=&lt;sekunden&gt;</c> (Screenshot kurz vor dem Beenden), <c>--dev-snapshot</c>
+/// (Einzelansicht der ersten Kachel, die live wird, dann Taste <c>P</c>).
 /// </summary>
 public sealed class DevMonitor
 {
@@ -25,10 +27,16 @@ public sealed class DevMonitor
 
     private const string ScreenshotPrefix = "--dev-screenshot=";
     private const string ExitAfterPrefix = "--dev-exit-after=";
+    private const string SnapshotArgument = "--dev-snapshot";
 
     private readonly WebViewHost _host;
     private readonly StreamProxyHandler _proxy;
     private readonly SettingsStore _settings;
+    private readonly SnapshotService _snapshots;
+    private CoreWebView2? _core;
+    private bool _snapshotRequested;
+    private bool _snapshotTaken;
+    private int? _noSignalChannel;
     private readonly ILogger<DevMonitor> _logger;
     private readonly Stopwatch _sinceStart = new();
 
@@ -38,12 +46,14 @@ public sealed class DevMonitor
     /// <param name="host">WebView-Host.</param>
     /// <param name="proxy">Stream-Proxy, dessen Whitelist die Kameras erhält.</param>
     /// <param name="settings">Konfiguration mit den Kameras.</param>
+    /// <param name="snapshots">Schreibt Snapshots (<c>--dev-snapshot</c>).</param>
     /// <param name="logger">Logger.</param>
-    public DevMonitor(WebViewHost host, StreamProxyHandler proxy, SettingsStore settings, ILogger<DevMonitor> logger)
+    public DevMonitor(WebViewHost host, StreamProxyHandler proxy, SettingsStore settings, SnapshotService snapshots, ILogger<DevMonitor> logger)
     {
         _host = host;
         _proxy = proxy;
         _settings = settings;
+        _snapshots = snapshots;
         _logger = logger;
     }
 
@@ -80,6 +90,8 @@ public sealed class DevMonitor
         try
         {
             var bridge = await _host.AttachAsync(webView, "monitor.html");
+            _core = webView.CoreWebView2;
+            _snapshotRequested = args.Contains(SnapshotArgument);
             bridge.Received += (_, message) => OnReceived(bridge, config, message);
         }
         catch (Exception ex)
@@ -117,8 +129,51 @@ public sealed class DevMonitor
                 _logger.LogInformation(
                     "dev-monitor: tile.state CAM {Channel:00} {State} {Reason} nach {Elapsed} ms",
                     tile.Channel, tile.State, tile.Reason ?? "", _sinceStart.ElapsedMilliseconds);
+                if (tile.State == "nosignal")
+                {
+                    _noSignalChannel = tile.Channel;
+                }
+
+                if (_snapshotRequested && !_snapshotTaken && tile.State == "live")
+                {
+                    _snapshotTaken = true;
+                    _ = PressSnapshotAsync(tile.Channel);
+                }
+
+                break;
+            case SnapshotMessage snapshot:
+                _ = SaveSnapshotAsync(bridge, config, snapshot);
                 break;
         }
+    }
+
+    private async Task PressSnapshotAsync(int channel)
+    {
+        if (_core is null)
+        {
+            return;
+        }
+
+        await _core.ExecuteScriptAsync($"document.dispatchEvent(new KeyboardEvent('keydown', {{ key: '{channel}' }}))");
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        var disabled = await _core.ExecuteScriptAsync("document.getElementById('snapshot').disabled");
+        _logger.LogInformation("dev-monitor: Einzelansicht CAM {Channel:00}, Snapshot-Knopf disabled={Disabled}", channel, disabled);
+        await _core.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p' }))");
+        if (_noSignalChannel is { } offline)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            await _core.ExecuteScriptAsync($"document.dispatchEvent(new KeyboardEvent('keydown', {{ key: '{offline}' }}))");
+            disabled = await _core.ExecuteScriptAsync("document.getElementById('snapshot').disabled");
+            _logger.LogInformation("dev-monitor: Einzelansicht CAM {Channel:00} (nosignal), Snapshot-Knopf disabled={Disabled}", offline, disabled);
+        }
+    }
+
+    private async Task SaveSnapshotAsync(BridgeDispatcher bridge, ConfigMessage config, SnapshotMessage snapshot)
+    {
+        var name = config.Cameras.FirstOrDefault(camera => camera.Id == snapshot.CameraId)?.Name ?? "?";
+        var reply = await _snapshots.SaveAsync(snapshot, name);
+        _logger.LogInformation("dev-monitor: {Reply} in {Folder}", BridgeProtocol.Serialize(reply), _snapshots.Folder);
+        bridge.Send(reply);
     }
 
     private async Task CaptureAsync(CoreWebView2 core, string path)

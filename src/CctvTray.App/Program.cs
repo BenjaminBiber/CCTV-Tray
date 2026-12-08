@@ -1,6 +1,7 @@
 using System.IO;
 using CctvTray.App.Flyout;
 using CctvTray.App.Platform;
+using CctvTray.App.Snapshots;
 using CctvTray.App.Tray;
 using CctvTray.App.Updates;
 using CctvTray.App.Web;
@@ -64,6 +65,7 @@ public static class Program
             builder.Services.AddSingleton(sp => new StreamProxy(sp.GetRequiredService<ProxyWhitelist>()));
             builder.Services.AddSingleton<StreamProxyHandler>();
             builder.Services.AddSingleton<WebViewHost>();
+            builder.Services.AddSingleton<SnapshotService>();
             builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddSingleton<FlyoutController>();
             builder.Services.AddSingleton<PowerEvents>();
