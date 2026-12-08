@@ -27,11 +27,17 @@ Alle Läufe mit `CCTVTRAY_HOME=<temporärer Ordner>`; Build 0 Warnungen, `dotnet
 
 ## Release 0.2.0
 
-Stand 2026-12-08. Das Release v0.2.0 wurde **nicht** veröffentlicht, die Installer-Prüfung ist offen.
+Stand 2026-12-08. Das Release v0.2.0 ist veröffentlicht (14:12 UTC), die Installer-Prüfung ist bestanden.
 
 | Prüfung | Ergebnis | Nachweis |
 |---|---|---|
-| Release v0.2.0 auf GitHub | offen | `gh release view v0.2.0` → „release not found“; Releases: v0.1.1, v0.1.0 |
-| `release.yml`-Lauf | rot | Lauf 48077053107 (Push der Version 0.2.0): `dotnet publish` scheitert mit CS0757/CS0102 in `LoggerMessage.g.cs`, Ursache: SDK 10.0.404 auf dem Runner erzeugt im WPF-Hilfsprojekt (`*_wpftmp.csproj`) die `[LoggerMessage]`-Ausgabe doppelt; lokal mit 10.0.301 unsichtbar |
-| Behebung | committet | `[LoggerMessage]` in `EncoderProbe`, `FfmpegProcess`, `StreamSessionService` durch Logger-Aufrufe ersetzt; `dotnet publish -c Release -r win-x64 --self-contained` mit SDK 10.0.404 lokal grün, Build 0 Warnungen, `dotnet test` 486/486, `node --test` 119/119 |
-| ffmpeg im Installer, App-Start aus der Installation | offen | braucht das veröffentlichte Release; erst nach Push von `main` und grünem `release.yml`-Lauf prüfbar |
+| `release.yml`-Lauf Version 0.2.0 | rot, behoben | Lauf 48077053107: `dotnet publish` scheitert mit CS0757/CS0102 in `LoggerMessage.g.cs`, Ursache: SDK 10.0.404 auf dem Runner erzeugt im WPF-Hilfsprojekt (`*_wpftmp.csproj`) die `[LoggerMessage]`-Ausgabe doppelt; lokal mit 10.0.301 unsichtbar |
+| Behebung | committet | `[LoggerMessage]` in `EncoderProbe`, `FfmpegProcess`, `StreamSessionService` durch Logger-Aufrufe ersetzt (c4e83e2); `dotnet publish -c Release -r win-x64 --self-contained` mit SDK 10.0.404 lokal grün, Build 0 Warnungen, `dotnet test` 486/486, `node --test` 119/119 |
+| `release.yml`-Lauf nach dem Fix | grün | Lauf 48078223670 (`main`, 2 min 16 s) |
+| Release v0.2.0 auf GitHub | bestanden | `gh release view v0.2.0`: Tag `v0.2.0`, kein Entwurf; Assets `CCTVTray-win-Setup.exe`, `RELEASES`, `releases.win.json`, `CCTVTray-0.2.0-full.nupkg`, `CCTVTray-0.2.0-delta.nupkg`, `CCTVTray-win-Portable.zip` |
+| Installation | bestanden | Vorher keine Installation (`%LocalAppData%\CCTVTray` fehlte, kein Uninstall-Eintrag, kein Prozess). `CCTVTray-win-Setup.exe --silent` → Exit 0, Velopack-Log „Installation completed successfully“, Paket `CCTVTray` 0.2.0 |
+| ffmpeg im Installer | bestanden | `current\Tools\ffmpeg\ffmpeg.exe` samt DLLs vorhanden; `ffmpeg -version` → `ffmpeg version n9.1-12-g79619c55e3-20261207`, Exit 0 |
+| App-Start aus der Installation | bestanden | `current\CCTVTray.exe --show` mit eigenem `CCTVTRAY_HOME`: Prozess antwortet, Log enthält `CCTV Tray 0.2.0.0 startet`, `Tray-Icon erstellt`, `Flyout shown`, `Flyout-Seite bereit`, `Kein Update verfügbar` |
+| Aufräumen | bestanden | App beendet, `Update.exe --uninstall --silent` → Exit 0; `%LocalAppData%\CCTVTray` entfernt, Desktop- und Startmenü-Verknüpfung sowie Uninstall-Eintrag weg, temporäre Ordner gelöscht |
+
+Nicht geprüft: Streaming aus der installierten App (echte Webcam) und Auto-Update von 0.1.x auf 0.2.0 – nicht Teil dieser Abnahme.
