@@ -1,15 +1,22 @@
 <ContextMenu x:Class="CctvTray.App.Tray.TrayMenu"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tray="clr-namespace:CctvTray.App.Tray"
              Opened="OnOpened">
-    <MenuItem x:Name="OpenItem" Header="Monitor öffnen" FontWeight="Bold" Click="OnOpen" />
+    <!-- Icons: Material Icons per Codepoint (MaterialIcons-Regular.codepoints), Liste in contracts/ui-contract.md -->
+    <MenuItem x:Name="OpenItem" Header="Monitor öffnen" FontWeight="Bold" Click="OnOpen">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE04B;" /></MenuItem.Icon>
+    </MenuItem>
     <Separator />
-    <MenuItem x:Name="CamerasItem" Header="Kameras verwalten…" Click="OnCameras" />
+    <MenuItem x:Name="CamerasItem" Header="Kameras verwalten…" Click="OnCameras">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xEA75;" /></MenuItem.Icon>
+    </MenuItem>
     <MenuItem x:Name="AppearanceItem" Header="Darstellung">
-        <MenuItem Header="Farb-Look">
-            <MenuItem x:Name="LookOriginalItem" Header="Original" IsCheckable="True" Tag="Original" Click="OnLook" />
-            <MenuItem x:Name="LookBlackWhiteItem" Header="Schwarz-Weiß" IsCheckable="True" Tag="BlackWhite" Click="OnLook" />
-            <MenuItem x:Name="LookPhosphorGreenItem" Header="Grünstich (Phosphor)" IsCheckable="True" Tag="PhosphorGreen" Click="OnLook" />
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE40A;" /></MenuItem.Icon>
+        <MenuItem x:Name="LookItem" Header="Farb-Look">
+            <MenuItem x:Name="LookOriginalItem" Header="Original" IsCheckable="True" tray:MenuItemAssist.IsRadio="True" Tag="Original" Click="OnLook" />
+            <MenuItem x:Name="LookBlackWhiteItem" Header="Schwarz-Weiß" IsCheckable="True" tray:MenuItemAssist.IsRadio="True" Tag="BlackWhite" Click="OnLook" />
+            <MenuItem x:Name="LookPhosphorGreenItem" Header="Grünstich (Phosphor)" IsCheckable="True" tray:MenuItemAssist.IsRadio="True" Tag="PhosphorGreen" Click="OnLook" />
         </MenuItem>
         <Separator />
         <MenuItem x:Name="OsdItem" Header="OSD" IsCheckable="True" Click="OnEffect" />
@@ -17,13 +24,27 @@
         <MenuItem x:Name="CurvatureItem" Header="Wölbung &amp; Vignette" IsCheckable="True" Click="OnEffect" />
         <MenuItem x:Name="FlickerItem" Header="Flimmern" IsCheckable="True" Click="OnEffect" />
     </MenuItem>
-    <MenuItem x:Name="SettingsItem" Header="Einstellungen…" Click="OnSettings" />
-    <MenuItem x:Name="AutostartItem" Header="Autostart mit Windows" IsCheckable="True" Click="OnAutostart" />
+    <MenuItem x:Name="SettingsItem" Header="Einstellungen…" Click="OnSettings">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE8B8;" /></MenuItem.Icon>
+    </MenuItem>
+    <MenuItem x:Name="AutostartItem" Header="Autostart mit Windows" IsCheckable="True" Click="OnAutostart">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xEB9B;" /></MenuItem.Icon>
+    </MenuItem>
     <Separator />
-    <MenuItem x:Name="OpenConfigItem" Header="Konfiguration öffnen" Click="OnOpenConfig" />
-    <MenuItem x:Name="ReloadConfigItem" Header="Konfiguration neu laden" Click="OnReloadConfig" />
-    <MenuItem x:Name="UpdatesItem" Header="Nach Updates suchen" Click="OnUpdates" />
-    <MenuItem x:Name="AboutItem" Header="Über CCTV Tray" Click="OnAbout" />
+    <MenuItem x:Name="OpenConfigItem" Header="Konfiguration öffnen" Click="OnOpenConfig">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE2C8;" /></MenuItem.Icon>
+    </MenuItem>
+    <MenuItem x:Name="ReloadConfigItem" Header="Konfiguration neu laden" Click="OnReloadConfig">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE5D5;" /></MenuItem.Icon>
+    </MenuItem>
+    <MenuItem x:Name="UpdatesItem" Header="Nach Updates suchen" Click="OnUpdates">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE62A;" /></MenuItem.Icon>
+    </MenuItem>
+    <MenuItem x:Name="AboutItem" Header="Über CCTV Tray" Click="OnAbout">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE88E;" /></MenuItem.Icon>
+    </MenuItem>
     <Separator />
-    <MenuItem x:Name="ExitItem" Header="Beenden" Click="OnExit" />
+    <MenuItem x:Name="ExitItem" Header="Beenden" Click="OnExit">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE8AC;" /></MenuItem.Icon>
+    </MenuItem>
 </ContextMenu>
