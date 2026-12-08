@@ -1,0 +1,18 @@
+<Window x:Class="CctvTray.App.Flyout.FlyoutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="CCTV Tray"
+        Width="640"
+        Height="360"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="True"
+        WindowStartupLocation="Manual"
+        Background="Black">
+    <!-- Dünner Monitor-Rahmen um das Bild -->
+    <Border BorderBrush="{StaticResource Retro.Border}" BorderThickness="1" Background="Black">
+        <wv2:WebView2 x:Name="Browser" />
+    </Border>
+</Window>
