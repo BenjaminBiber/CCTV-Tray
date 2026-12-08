@@ -47,7 +47,7 @@ jobs:
 
       - name: ffmpeg-Cache
         if: steps.version.outputs.exists == 'false'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/AppData/Local/CCTVTray-dev/ffmpeg
           key: ffmpeg-${{ hashFiles('tools/fetch-ffmpeg.ps1') }}
