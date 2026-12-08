@@ -1,5 +1,6 @@
 using System.Windows;
 using CctvTray.App.Platform;
+using CctvTray.App.Snapshots;
 using CctvTray.App.Tray;
 using CctvTray.App.Web;
 using CctvTray.Core.Bridge;
@@ -26,6 +27,7 @@ public sealed class FlyoutController : IDisposable
     private readonly WebViewHost _webViewHost;
     private readonly StreamProxyHandler _proxy;
     private readonly SettingsStore _settings;
+    private readonly SnapshotService _snapshots;
     private readonly ILogger<FlyoutController> _logger;
     private readonly FlyoutToggleGuard _guard;
     private readonly StreamLifecycle _lifecycle;
@@ -44,6 +46,7 @@ public sealed class FlyoutController : IDisposable
     /// <param name="webViewHost">Host, der die WebView einrichtet.</param>
     /// <param name="proxy">Stream-Proxy, dessen Sitzungen bei <c>streams.stop</c> verworfen werden.</param>
     /// <param name="settings">Konfiguration (Breite, Nachlaufzeit).</param>
+    /// <param name="snapshots">Schreibt Snapshots der Web-Oberfläche.</param>
     /// <param name="timeProvider">Uhr für Nachlauf und Klick-Schutz.</param>
     /// <param name="logger">Logger.</param>
     public FlyoutController(
@@ -51,6 +54,7 @@ public sealed class FlyoutController : IDisposable
         WebViewHost webViewHost,
         StreamProxyHandler proxy,
         SettingsStore settings,
+        SnapshotService snapshots,
         TimeProvider timeProvider,
         ILogger<FlyoutController> logger)
     {
@@ -58,6 +62,7 @@ public sealed class FlyoutController : IDisposable
         _webViewHost = webViewHost;
         _proxy = proxy;
         _settings = settings;
+        _snapshots = snapshots;
         _logger = logger;
         _guard = new FlyoutToggleGuard(timeProvider);
         _lifecycle = new StreamLifecycle(timeProvider, () => _settings.Current.Playback.GraceSeconds);
@@ -355,7 +360,28 @@ public sealed class FlyoutController : IDisposable
             case CamerasManageMessage:
                 CamerasRequested?.Invoke(this, EventArgs.Empty);
                 break;
+            case SnapshotMessage snapshot:
+                _ = SaveSnapshotAsync(snapshot);
+                break;
         }
+    }
+
+    private async Task SaveSnapshotAsync(SnapshotMessage snapshot)
+    {
+        var camera = _config.Cameras.FirstOrDefault(c => c.Id == snapshot.CameraId)
+            ?? _config.Cameras.FirstOrDefault(c => c.Channel == snapshot.Channel);
+        HostMessage reply;
+        try
+        {
+            reply = await _snapshots.SaveAsync(snapshot, camera?.Name ?? $"CH{snapshot.Channel:00}");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Snapshot von Kanal {Channel} fehlgeschlagen", snapshot.Channel);
+            reply = new SnapshotFailedMessage(snapshot.Channel, "error");
+        }
+
+        Send(reply);
     }
 
     private ConfigMessage BuildConfig()

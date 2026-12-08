@@ -6,8 +6,8 @@
  */
 
 /**
- * Liefert die Einträge des Kacheln-Menüs für die aktuelle Ansicht. Snapshot bleibt deaktiviert,
- * bis er umgesetzt ist.
+ * Liefert die Einträge des Kacheln-Menüs für die aktuelle Ansicht. Snapshot ist nur aktiv,
+ * wenn die Kachel `live` ist (`available.snapshot`).
  * @param {MenuView} view
  * @param {{snapshot?: boolean, sequencer?: boolean}} [available] Sequencer ist verfügbar, außer bei `false`
  * @returns {MenuItem[]}

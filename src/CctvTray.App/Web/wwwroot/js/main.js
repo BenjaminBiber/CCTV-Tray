@@ -9,6 +9,7 @@ import { createTile } from './tile.js';
 import { initialView, reduceView } from './view-state.js';
 import { createContextMenu, menuItems } from './context-menu.js';
 import { createSequencer } from './sequencer.js';
+import { canSnapshot, captureFrame, snapshotMessage, MESSAGE_MS } from './snapshot.js';
 
 const Hls = globalThis.Hls;
 const noise = sharedNoise();
@@ -18,6 +19,7 @@ const empty = document.getElementById('empty');
 const bezel = document.getElementById('bezel');
 const audioButton = document.getElementById('audio');
 const seqButton = document.getElementById('seq');
+const snapshotButton = document.getElementById('snapshot');
 
 const BEZEL_IDLE_MS = 3000;
 const GLITCH_MS = 300;
@@ -96,8 +98,43 @@ function renderView() {
   }
   audioButton.setAttribute('aria-pressed', String(view.audioOn));
   seqButton.setAttribute('aria-pressed', String(view.sequencer));
+  updateSnapshotButton();
   if (view.sequencer) sequencer.start();
   else sequencer.stop();
+}
+
+/** Snapshot-Knopf nur in der Einzelansicht einer Kachel im Zustand `live`. */
+function updateSnapshotButton() {
+  const focused = view.mode === 'single' ? tiles.get(view.focusedChannel) : undefined;
+  snapshotButton.disabled = !canSnapshot(focused?.state);
+}
+
+/** Kacheln melden Zustandswechsel über `send`; der Snapshot-Knopf folgt ihnen. */
+function sendFromTile(type, payload) {
+  send(type, payload);
+  if (type === 'tile.state') updateSnapshotButton();
+}
+
+/**
+ * Nimmt das aktuelle Rohbild einer Kachel auf und schickt es an den Host (research.md › R11).
+ * @param {number | null} channel
+ */
+async function takeSnapshot(channel) {
+  const tile = channel === null ? undefined : tiles.get(channel);
+  if (!tile || !canSnapshot(tile.state)) return;
+  const camera = tile.camera;
+  try {
+    const frame = await captureFrame(tile.video);
+    send('snapshot', { channel: camera.channel, cameraId: camera.id, ...frame });
+  } catch (error) {
+    send('log', { level: 'warn', message: `monitor: snapshot channel=${camera.channel} failed: ${error?.message ?? error}` });
+    tile.notify(snapshotMessage('snapshot.failed'), MESSAGE_MS);
+  }
+}
+
+function onSnapshotReply(type, message) {
+  const tile = tiles.get(message.channel);
+  tile?.notify(snapshotMessage(type), MESSAGE_MS, type === 'snapshot.saved');
 }
 
 function glitch() {
@@ -170,7 +207,7 @@ function applyConfig(message) {
     next.set(camera.channel, tile);
   }
   for (const camera of add) {
-    const tile = createTile(camera, { Hls, send, noise, playback });
+    const tile = createTile(camera, { Hls, send: sendFromTile, noise, playback });
     next.set(camera.channel, tile);
     if (running) tile.start();
   }
@@ -219,6 +256,7 @@ const menu = createContextMenu(screen, (action, channel) => {
   else if (action === 'audio') viewEvent({ type: 'toggleAudio' });
   else if (action === 'sequencer') viewEvent({ type: 'toggleSequencer' });
   else if (action === 'grid') viewEvent({ type: 'back' });
+  else if (action === 'snapshot') takeSnapshot(channel);
 });
 
 /** @param {EventTarget | null} target */
@@ -241,7 +279,7 @@ grid.addEventListener('contextmenu', (event) => {
   event.preventDefault();
   const channel = channelOf(event.target);
   if (channel === null) return;
-  menu.open(event.clientX, event.clientY, channel, menuItems(view));
+  menu.open(event.clientX, event.clientY, channel, menuItems(view, { snapshot: canSnapshot(tiles.get(channel)?.state) }));
 });
 
 const pinButton = document.getElementById('pin');
@@ -255,6 +293,11 @@ on('pin.state', (message) => {
 document.getElementById('settings').addEventListener('click', () => send('settings.open'));
 audioButton.addEventListener('click', () => viewEvent({ type: 'toggleAudio' }));
 seqButton.addEventListener('click', () => viewEvent({ type: 'toggleSequencer' }));
+snapshotButton.addEventListener('click', () => {
+  if (view.mode === 'single') takeSnapshot(view.focusedChannel);
+});
+on('snapshot.saved', (message) => onSnapshotReply('snapshot.saved', message));
+on('snapshot.failed', (message) => onSnapshotReply('snapshot.failed', message));
 
 document.addEventListener('keydown', (event) => {
   if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
@@ -274,8 +317,9 @@ document.addEventListener('keydown', (event) => {
     viewEvent({ type: 'toggleAudio' });
   } else if (event.key === 's' || event.key === 'S') {
     viewEvent({ type: 'toggleSequencer' });
+  } else if (event.key === 'p' || event.key === 'P') {
+    if (single) takeSnapshot(view.focusedChannel);
   } else {
-    // P (Snapshot) folgt mit einem eigenen Ticket.
     return;
   }
   event.preventDefault();

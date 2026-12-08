@@ -218,9 +218,9 @@ description: "Task list for CCTV Tray – Retro-Überwachungsmonitor für HLS-We
 
 **Independent Test**: quickstart.md V9.
 
-- [ ] T076 [P] [US6] Implement `SnapshotFileName` (`<Kameraname>_<yyyy-MM-dd_HH-mm-ss>.png`, ungültige Zeichen → `_`, bei Kollision Suffix `_2`, `_3` …) in `src/CctvTray.Core/Snapshots/SnapshotFileName.cs` with tests in `tests/CctvTray.Core.Tests/Snapshots/SnapshotFileNameTests.cs`
-- [ ] T077 [US6] Implement JS snapshot (Offscreen-Canvas `videoWidth × videoHeight` ohne Filter, `toBlob('image/png')` → Base64 → `snapshot`; Taste `P`, Knopf, Kontextmenü; deaktiviert außerhalb von `live`; Blitz + OSD bei `snapshot.saved`/`snapshot.failed`) in `src/CctvTray.App/Web/wwwroot/js/snapshot.js` and wire it in `src/CctvTray.App/Web/wwwroot/js/main.js`
-- [ ] T078 [US6] Implement `SnapshotService` (Bridge-Nachricht `snapshot` verarbeiten, ≤ 20 MB, Zielordner data-model.md › AppSettings.snapshotFolder bzw. `MyPictures\CCTV Tray` anlegen, Datei schreiben, `snapshot.saved`/`snapshot.failed` antworten) in `src/CctvTray.App/Snapshots/SnapshotService.cs`
+- [x] T076 [P] [US6] Implement `SnapshotFileName` (`<Kameraname>_<yyyy-MM-dd_HH-mm-ss>.png`, ungültige Zeichen → `_`, bei Kollision Suffix `_2`, `_3` …) in `src/CctvTray.Core/Snapshots/SnapshotFileName.cs` with tests in `tests/CctvTray.Core.Tests/Snapshots/SnapshotFileNameTests.cs`
+- [x] T077 [US6] Implement JS snapshot (Offscreen-Canvas `videoWidth × videoHeight` ohne Filter, `toBlob('image/png')` → Base64 → `snapshot`; Taste `P`, Knopf, Kontextmenü; deaktiviert außerhalb von `live`; Blitz + OSD bei `snapshot.saved`/`snapshot.failed`) in `src/CctvTray.App/Web/wwwroot/js/snapshot.js` and wire it in `src/CctvTray.App/Web/wwwroot/js/main.js`
+- [x] T078 [US6] Implement `SnapshotService` (Bridge-Nachricht `snapshot` verarbeiten, ≤ 20 MB, Zielordner data-model.md › AppSettings.snapshotFolder bzw. `MyPictures\CCTV Tray` anlegen, Datei schreiben, `snapshot.saved`/`snapshot.failed` antworten) in `src/CctvTray.App/Snapshots/SnapshotService.cs`
 
 **Checkpoint**: V9 besteht; alle User Stories umgesetzt.
 
