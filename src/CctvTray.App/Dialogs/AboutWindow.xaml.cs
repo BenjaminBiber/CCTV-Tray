@@ -25,6 +25,4 @@ public partial class AboutWindow : Window
         Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
         e.Handled = true;
     }
-
-    private void OnClose(object sender, RoutedEventArgs e) => Close();
 }

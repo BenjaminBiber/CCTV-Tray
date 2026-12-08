@@ -2,6 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Kameras verwalten – CCTV Tray"
+        xmlns:dialogs="clr-namespace:CctvTray.App.Dialogs"
+        dialogs:DialogClose.CloseOnCancel="True"
         AutomationProperties.AutomationId="CamerasWindow"
         Style="{StaticResource Retro.Window}"
         Width="620"
