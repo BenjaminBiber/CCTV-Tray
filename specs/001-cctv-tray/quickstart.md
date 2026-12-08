@@ -53,7 +53,7 @@ speichert vorher einen Screenshot der WebView.
 | V3 | Flyout schließen, 70 s warten; im Task-Manager Netzwerk und CPU von `CCTVTray`/`msedgewebview2` beobachten; dann öffnen | Nach ≈60 s fällt die Bandbreite auf 0 und die CPU < 1 %; beim Öffnen kurz Rauschen + `CONNECTING…`, dann Bild in ≤ 3 s | FR-014, FR-016, SC-001, SC-003 |
 | V4 | Kamera mit URL `https://hofkamera.weidezaun.net/hls/cam9/index.m3u8` hinzufügen | Kachel zeigt Schneerauschen + `NO SIGNAL`, App bleibt stabil, Log enthält Neuversuche im 30-s-Takt | FR-015, Prinzip III |
 | V5 | WLAN/Netzwerk trennen, 15 s warten, wieder verbinden | Alle Kacheln `NO SIGNAL` innerhalb ≤ 10 s, danach automatisch wieder live (≤ 35 s) | SC-005, Edge Case Netzwerk |
-| V6 | Kachel 2 anklicken → `→` → `Esc` | Einzelansicht Kanal 2 mit Bildstörung, dann Kanal 3, dann zurück ins Raster | US2, FR-012, FR-024 |
+| V6 | Kachel 2 anklicken → `→` → `Esc` | Einzelansicht Kanal 2, dann Kanal 3, dann zurück ins Raster; der Knopf „Schließen“ (oben rechts) führt ebenfalls zurück | US2, FR-012 |
 | V7 | Einzelansicht: `M` drücken, dann `Esc` | Ton an (falls Tonspur vorhanden, sonst OSD `AUDIO ON` ohne Ton), nach `Esc` stumm | FR-013 |
 | V8 | Einzelansicht: `S` drücken, 25 s warten, dann `1` | Wechsel nach 10 s und 20 s, Offline-Kanäle übersprungen; `1` stoppt den Sequencer | US5, FR-040 |
 | V9 | Einzelansicht: `P` drücken | `Bilder\CCTV Tray\Ziegen_<JJJJ-MM-TT_HH-mm-ss>.png` in 1920×1080, **ohne** Scanlines/OSD; Blitz + `SNAPSHOT SAVED` | US6, FR-041 |

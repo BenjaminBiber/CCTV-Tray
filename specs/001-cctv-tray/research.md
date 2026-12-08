@@ -81,7 +81,7 @@ nichts WPF-seitig über dem Video liegt.
 - **Schneerauschen**: `<canvas>` in niedriger Auflösung (160×90), Zufallspixel bei ~20 fps,
   per CSS `image-rendering: pixelated` hochskaliert. Ein Generator wird für alle Offline-Kacheln
   geteilt und läuft nur, wenn mindestens eine Kachel Rauschen zeigt und das Flyout sichtbar ist.
-- **Bildstörung beim Umschalten**: 250 ms CSS-Keyframe (horizontaler Versatz, kurze Helligkeitsspitze, RGB-Split per `text-shadow`/`drop-shadow` auf dem Overlay).
+- **Bildstörung beim Umschalten**: entfallen (2026-12-08, FR-024).
 - **OSD**: Webfont *VT323* (OFL-Lizenz, lokal gebündelt), weiße Schrift mit 1 px schwarzer Kontur.
 
 **Rationale**: Alles läuft im GPU-Compositor und ist einzeln per CSS-Klasse am `<body>` schaltbar

@@ -24,3 +24,15 @@ Prüfen: `Get-FileHash src/CctvTray.App/Web/wwwroot/vendor/hls.min.js -Algorithm
 | Lizenz | SIL Open Font License 1.1, siehe `../fonts/OFL.txt` |
 
 Prüfen: `Get-FileHash src/CctvTray.App/Web/wwwroot/fonts/VT323-Regular.ttf -Algorithm SHA256`
+
+## Material Icons (Schrift)
+
+| | |
+|---|---|
+| Dateien | `../fonts/MaterialIcons-Regular.ttf`, `../fonts/MaterialIcons-Regular.codepoints` |
+| Quelle | https://github.com/google/material-design-icons/raw/master/font/ (Commit `10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7`, geladen 2026-12-08) |
+| SHA-256 (TTF) | `ef149f08bdd2ff09a4e2c8573476b7b0f3fbb15b623954ade59899e7175bedda` |
+| SHA-256 (codepoints) | `530f25bf7b2d71c8e1da9476d53f9a9bb6b7e187bff69bb7128bb679b8194894` |
+| Lizenz | Apache-2.0, siehe `../fonts/LICENSE-MaterialIcons.txt` |
+
+Prüfen: `Get-FileHash src/CctvTray.App/Web/wwwroot/fonts/MaterialIcons-Regular.ttf -Algorithm SHA256`
