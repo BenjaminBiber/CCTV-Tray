@@ -22,6 +22,7 @@ public class BridgeProtocolTests
     public void HostMessageFieldsAreFlatAndCamelCase()
     {
         Assert.Equal("""{"type":"visibility","v":1,"visible":true}""", BridgeProtocol.Serialize(new VisibilityMessage(true)));
+        Assert.Equal("""{"type":"pin.state","v":1,"pinned":true}""", BridgeProtocol.Serialize(new PinStateMessage(true)));
         Assert.Equal("""{"type":"snapshot.saved","v":1,"channel":2,"fileName":"a.png"}""", BridgeProtocol.Serialize(new SnapshotSavedMessage(2, "a.png")));
         Assert.Equal("""{"type":"snapshot.failed","v":1,"channel":3,"reason":"disk"}""", BridgeProtocol.Serialize(new SnapshotFailedMessage(3, "disk")));
     }

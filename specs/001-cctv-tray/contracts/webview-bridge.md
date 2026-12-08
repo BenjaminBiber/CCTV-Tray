@@ -22,6 +22,7 @@ Seite: `https://app.cctv.invalid/monitor.html` (Flyout). Der Discovery-Dialog ve
 | `streams.start` | `{}` | `StreamLifecycle` → `Running` | Alle Kacheln `idle` → `connecting` |
 | `streams.stop` | `{}` | `StreamLifecycle` → `Stopped` | Alle `hls.destroy()`, Kacheln → `idle`, Rauschen aus |
 | `visibility` | `{ visible: bool }` | Flyout gezeigt/versteckt | Rausch-/Uhr-Animationen pausieren, wenn unsichtbar; Ton aus bei `false` |
+| `pin.state` | `{ pinned: bool }` | nach `ready` und nach jedem `pin.toggle` | Pin-Knopf zeigt den Zustand (`aria-pressed`) |
 | `network.resume` | `{}` | Resume aus Standby / Netzwerk wieder da | Sofortiger Retry aller `nosignal`-Kacheln |
 | `view.toggle` | `{}` | (reserviert, z. B. Hotkey-Erweiterungen) | — |
 | `snapshot.saved` | `{ channel, fileName }` | nach erfolgreichem Schreiben | Blitz + OSD „SNAPSHOT SAVED“ (2 s) |

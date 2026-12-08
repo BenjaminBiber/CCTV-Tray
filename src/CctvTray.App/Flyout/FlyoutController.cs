@@ -8,6 +8,7 @@ using CctvTray.Core.Playback;
 using CctvTray.Core.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Win32;
 
 namespace CctvTray.App.Flyout;
 
@@ -34,6 +35,7 @@ public sealed class FlyoutController : IDisposable
     private BridgeDispatcher? _bridge;
     private bool _pageReady;
     private ConfigMessage _config;
+    private bool _pinned;
 
     /// <summary>
     /// Erzeugt den Controller; das Fenster entsteht beim ersten Öffnen.
@@ -63,6 +65,7 @@ public sealed class FlyoutController : IDisposable
         _lifecycle.StopStreams += OnStopStreams;
         _config = BuildConfig();
         _settings.Changed += OnSettingsChanged;
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
     }
 
     /// <summary>
@@ -111,6 +114,75 @@ public sealed class FlyoutController : IDisposable
         }
 
         _guard.Reset();
+        var (placement, monitor, icon) = ComputePlacement();
+
+        // Vor und nach dem Anzeigen setzen: Ein Monitorwechsel mit anderem DPI lässt WPF die Größe anpassen.
+        Place(placement.Rect);
+        IsVisible = true;
+        window.Show();
+        Place(placement.Rect);
+
+        // Kurz Topmost: holt das Fenster auch dann nach vorn, wenn Windows den Vordergrundwechsel verweigert.
+        window.Topmost = true;
+        window.Topmost = _pinned;
+        window.Activate();
+        var foreground = NativeMethods.SetForegroundWindow(_hwnd) != 0;
+
+        _logger.LogInformation(
+            "Flyout shown at {Rect} (Ecke {Corner}) auf Monitor {Monitor}, Arbeitsfläche {Work}, DPI {Dpi:0.##}, Icon {Icon}, Vordergrund {Foreground}, angepinnt {Pinned}",
+            Format(GetWindowRect()), placement.Corner.ToString(), Format(monitor.MonitorRect), Format(monitor.WorkRect),
+            monitor.DpiScale, icon is { } i ? Format(i) : "nicht ermittelbar", foreground, _pinned);
+
+        _attach ??= AttachWebViewAsync(window);
+        _lifecycle.FlyoutOpened();
+        Send(new VisibilityMessage(true));
+        VisibilityChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Ob das Flyout angepinnt ist (nicht gespeichert, startet abgepinnt).</summary>
+    public bool IsPinned => _pinned;
+
+    /// <summary>
+    /// Schaltet den Pin um: angepinnt bleibt das Flyout bei Fokusverlust und Esc offen und liegt im Vordergrund.
+    /// </summary>
+    public void TogglePin()
+    {
+        _pinned = !_pinned;
+        if (_window is not null)
+        {
+            _window.Topmost = _pinned;
+        }
+
+        _logger.LogInformation("Pin {State}, Topmost {Topmost}", _pinned ? "an" : "aus", _window?.Topmost ?? false);
+        Send(new PinStateMessage(_pinned));
+    }
+
+    /// <summary>
+    /// Setzt eine neue Breite wie beim Ziehen und speichert sie (Debug-Prüfung <c>--dev-resize</c>).
+    /// </summary>
+    /// <param name="widthDip">Gewünschte Breite in DIP.</param>
+    public void ResizeTo(double widthDip) => EnsureWindow().ResizeTo(widthDip);
+
+    /// <summary>
+    /// Positioniert ein offenes Flyout nach Monitor- oder DPI-Wechsel neu und begrenzt die Größe.
+    /// </summary>
+    /// <param name="reason">Anlass fürs Log.</param>
+    public void Reposition(string reason)
+    {
+        if (!IsVisible || _window is null)
+        {
+            return;
+        }
+
+        var (placement, monitor, _) = ComputePlacement();
+        Place(placement.Rect);
+        _logger.LogInformation(
+            "Flyout neu positioniert ({Reason}) auf {Rect}, Arbeitsfläche {Work}, DPI {Dpi:0.##}",
+            reason, Format(GetWindowRect()), Format(monitor.WorkRect), monitor.DpiScale);
+    }
+
+    private (PlacementResult Placement, MonitorInfo Monitor, PixelRect? Icon) ComputePlacement()
+    {
         var icon = _tray.TryGetIconRect();
         var taskbar = AppBar.TryGetTaskbarRect();
         var monitor = MonitorInfo.FromRect(icon ?? taskbar ?? new PixelRect(0, 0, 1, 1))
@@ -122,28 +194,7 @@ public sealed class FlyoutController : IDisposable
             taskbar is { } t && Intersects(t, monitor.MonitorRect) ? t : null,
             monitor.DpiScale,
             _settings.Current.Flyout.WidthDip));
-
-        // Vor und nach dem Anzeigen setzen: Ein Monitorwechsel mit anderem DPI lässt WPF die Größe anpassen.
-        Place(placement.Rect);
-        IsVisible = true;
-        window.Show();
-        Place(placement.Rect);
-
-        // Kurz Topmost: holt das Fenster auch dann nach vorn, wenn Windows den Vordergrundwechsel verweigert.
-        window.Topmost = true;
-        window.Topmost = false;
-        window.Activate();
-        var foreground = NativeMethods.SetForegroundWindow(_hwnd) != 0;
-
-        _logger.LogInformation(
-            "Flyout shown at {Rect} (Ecke {Corner}) auf Monitor {Monitor}, Arbeitsfläche {Work}, DPI {Dpi:0.##}, Icon {Icon}, Vordergrund {Foreground}",
-            Format(GetWindowRect()), placement.Corner.ToString(), Format(monitor.MonitorRect), Format(monitor.WorkRect),
-            monitor.DpiScale, icon is { } i ? Format(i) : "nicht ermittelbar", foreground);
-
-        _attach ??= AttachWebViewAsync(window);
-        _lifecycle.FlyoutOpened();
-        Send(new VisibilityMessage(true));
-        VisibilityChanged?.Invoke(this, EventArgs.Empty);
+        return (placement, monitor, icon);
     }
 
     /// <summary>
@@ -155,12 +206,40 @@ public sealed class FlyoutController : IDisposable
     public void Dispose()
     {
         _settings.Changed -= OnSettingsChanged;
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _lifecycle.Dispose();
         if (_window is not null)
         {
             _window.Deactivated -= OnDeactivated;
             _window.Close();
             _window = null;
+        }
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) =>
+        Application.Current?.Dispatcher.BeginInvoke(() => Reposition("Anzeigeeinstellungen geändert"));
+
+    private void OnResizeCompleted(object? sender, double widthDip)
+    {
+        var width = Math.Round(widthDip, 1);
+        _logger.LogInformation("Flyout skaliert auf {Rect}, Breite {Width} DIP", Format(GetWindowRect()), width);
+        if (Math.Abs(_settings.Current.Flyout.WidthDip - width) < 0.5)
+        {
+            return;
+        }
+
+        var settings = _settings.Current;
+        var previous = settings.Flyout.WidthDip;
+        settings.Flyout.WidthDip = width;
+        try
+        {
+            _settings.Save(settings);
+            _logger.LogInformation("flyout.widthDip = {Width} gespeichert in {File}", width, _settings.FilePath);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.IO.IOException or UnauthorizedAccessException)
+        {
+            settings.Flyout.WidthDip = previous;
+            _logger.LogWarning(ex, "Flyout-Breite konnte nicht gespeichert werden");
         }
     }
 
@@ -190,12 +269,16 @@ public sealed class FlyoutController : IDisposable
         _window = new FlyoutWindow();
         _hwnd = _window.EnsureHandle();
         _window.Deactivated += OnDeactivated;
+        _window.ResizeCompleted += OnResizeCompleted;
+        _window.DpiChangedNative += (_, _) =>
+            // Nach WPFs eigener Anpassung an den neuen DPI-Faktor neu setzen.
+            Application.Current?.Dispatcher.BeginInvoke(() => Reposition("DPI-Wechsel"));
         return _window;
     }
 
     private void OnDeactivated(object? sender, EventArgs e)
     {
-        if (!IsVisible)
+        if (!IsVisible || _pinned)
         {
             return;
         }
@@ -228,6 +311,7 @@ public sealed class FlyoutController : IDisposable
                 _logger.LogInformation("Flyout-Seite bereit");
                 Send(_config);
                 Send(new VisibilityMessage(IsVisible));
+                Send(new PinStateMessage(_pinned));
                 if (_lifecycle.State != StreamLifecycleState.Stopped)
                 {
                     Send(new StreamsStartMessage());
@@ -235,7 +319,16 @@ public sealed class FlyoutController : IDisposable
 
                 break;
             case FlyoutCloseMessage:
+                if (_pinned)
+                {
+                    _logger.LogInformation("Esc ignoriert, Flyout angepinnt");
+                    break;
+                }
+
                 HideCore("Esc");
+                break;
+            case PinToggleMessage:
+                TogglePin();
                 break;
             case TileStateMessage tile:
                 var name = _config.Cameras.FirstOrDefault(camera => camera.Channel == tile.Channel)?.Name ?? "?";
