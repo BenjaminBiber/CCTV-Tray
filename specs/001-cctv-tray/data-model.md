@@ -15,6 +15,7 @@ Gespeichert wird nur die Konfiguration (eine JSON-Datei, Schema:
 | `appearance` | `AppearanceSettings` | s. u. | | FR-023, FR-025 |
 | `playback` | `PlaybackSettings` | s. u. | | FR-014, FR-015, FR-040 |
 | `stream` | `StreamSettings` | s. u. | optional, fehlt er, gelten die Standardwerte (keine neue `schemaVersion`) | 002: FR-102, FR-104, FR-106 |
+| `motion` | `MotionSettings` | s. u. | optional, fehlt er, gelten die Standardwerte (keine neue `schemaVersion`) | 003: FR-207, FR-209 |
 | `hotkey` | string | `"Ctrl+Alt+K"` | parsebar (Modifier `Ctrl`/`Alt`/`Shift`/`Win` + Taste); `""` = aus | FR-043 |
 | `snapshotFolder` | string? | `null` (→ `Bilder\CCTV Tray`) | absoluter Pfad, falls gesetzt | FR-041 |
 | `lastUpdateCheckUtc` | DateTimeOffset? | `null` | | FR-044 |
@@ -31,6 +32,7 @@ Der Autostart wird **nicht** in der Datei gespeichert. Maßgeblich ist der Regis
 | `streamUrl` | string | absolute `http`/`https`-URL; Pfad endet typischerweise auf `.m3u8` (nicht erzwungen: manche Server liefern Playlists ohne Endung) |
 | `enabled` | bool | Standard `true`; deaktivierte Kameras belegen keinen Kanal |
 | `sourcePageUrl` | string? | Seite, aus der die Kamera erkannt wurde (nur Info) |
+| `motion` | `CameraMotionSettings` | optional, Standard: Erkennung aus (s. 5c) |
 
 **Abgeleitet**: `channel` (1-basiert) = Position unter den *aktivierten* Kameras in Listenreihenfolge.
 Ins Raster kommen nur die Kanäle 1–9 (Edge Case „mehr als 9“).
@@ -75,6 +77,46 @@ Der Pin-Zustand wird nicht gespeichert (das Flyout startet immer abgepinnt; sieh
 | `port` | int | `47110` | 1024–65535 |
 | `token` | string? | `null` (wird beim ersten Senden erzeugt) | Base64url ohne Padding, ≥ 22 Zeichen |
 | `bindAddress` | string? | `null` (automatisch) | IPv4-Adresse in Punktschreibweise |
+
+### 5b. `MotionSettings` (specs/003-bewegungserkennung, `motion`)
+
+Optional; fehlt der Abschnitt, gelten die Standardwerte (keine neue `schemaVersion`).
+
+| Feld | Typ | Standard | Bereich |
+|---|---|---|---|
+| `enabled` | bool | `true` | globaler Schalter „Bewegungserkennung“ |
+| `autoOpen` | bool | `true` | „Bei Bewegung Monitor öffnen“ |
+| `autoSwitch` | bool | `true` | „Bei Bewegung auf Kamera umschalten“ |
+| `quietSeconds` | int | `30` | 5–600 |
+| `interactionGraceSeconds` | int | `60` | 0–3600 |
+| `reopenCooldownSeconds` | int | `120` | 0–3600 |
+| `retentionDays` | int | `7` | 1–365 |
+| `maxStorageMb` | int | `500` | 10–100000 |
+
+### 5c. `CameraMotionSettings` (`cameras[].motion`)
+
+Optional; fehlt der Abschnitt, gelten die Standardwerte.
+
+| Feld | Typ | Standard | Regeln |
+|---|---|---|---|
+| `enabled` | bool | `false` | „Bewegung erkennen“ |
+| `sensitivity` | int | `5` | 1–10 (1 = Δ 40 / 3 %, 5 = Δ 25 / 0,8 %, 10 = Δ 12 / 0,2 %, dazwischen linear) |
+| `ignoreZones` | `IgnoreZone[]` | `[]` | höchstens 8; je `x`, `y`, `width`, `height` 0–1 mit `x + width ≤ 1`, `y + height ≤ 1` |
+
+### 5d. `MotionEvent` (Index `Bewegung\events.jsonl`)
+
+Eine JSON-Zeile beim Beginn, eine zweite mit gleicher `id` beim Ende; beim Laden gewinnt die letzte Zeile.
+Ein nicht lesbarer Index wird als `events.jsonl.bak` beiseitegelegt.
+
+| Feld | Typ | Regeln |
+|---|---|---|
+| `id` | Guid | eindeutig |
+| `cameraId` | Guid | |
+| `cameraName` | string | Name zum Zeitpunkt des Ereignisses |
+| `startUtc` | DateTimeOffset | |
+| `endUtc` | DateTimeOffset? | fehlt, solange die Bewegung läuft |
+| `peak` | double | größter Anteil geänderter Fläche (0–1) |
+| `imageFile` / `thumbFile` | string? | relativ zum Ereignisordner, `yyyy-MM-dd\<Kamera>_<HHmmss>.jpg` bzw. `_thumb.jpg` |
 
 ## 6. Laufzeitzustände
 

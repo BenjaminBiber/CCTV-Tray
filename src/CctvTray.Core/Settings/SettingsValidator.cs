@@ -59,6 +59,19 @@ public static class SettingsValidator
             ValidateStream(settings.Stream, errors);
         }
 
+        if (settings.Motion is null)
+        {
+            errors.Add("„motion“ fehlt.");
+        }
+        else
+        {
+            CheckRange(errors, "motion.quietSeconds", settings.Motion.QuietSeconds, 5, 600);
+            CheckRange(errors, "motion.interactionGraceSeconds", settings.Motion.InteractionGraceSeconds, 0, 3600);
+            CheckRange(errors, "motion.reopenCooldownSeconds", settings.Motion.ReopenCooldownSeconds, 0, 3600);
+            CheckRange(errors, "motion.retentionDays", settings.Motion.RetentionDays, 1, 365);
+            CheckRange(errors, "motion.maxStorageMb", settings.Motion.MaxStorageMb, 10, 100000);
+        }
+
         if (!HotkeyParser.TryParse(settings.Hotkey, out _))
         {
             errors.Add($"Hotkey „{settings.Hotkey}“ ist ungültig (Beispiel: Ctrl+Alt+K; leer = aus).");
@@ -119,8 +132,40 @@ public static class SettingsValidator
             {
                 errors.Add($"{label}: Quellseite „{camera.SourcePageUrl}“ ist keine absolute http/https-URL.");
             }
+
+            ValidateCameraMotion(camera.Motion, label, errors);
         }
     }
+
+    private static void ValidateCameraMotion(CameraMotionSettings? motion, string label, List<string> errors)
+    {
+        if (motion is null)
+        {
+            errors.Add($"{label}: „motion“ fehlt.");
+            return;
+        }
+
+        CheckRange(errors, $"{label}: motion.sensitivity", motion.Sensitivity, 1, 10);
+
+        var zones = motion.IgnoreZones ?? [];
+        if (zones.Count > CameraMotionSettings.MaxIgnoreZones)
+        {
+            errors.Add($"{label}: {zones.Count} Ignorier-Zonen, erlaubt sind höchstens {CameraMotionSettings.MaxIgnoreZones}.");
+        }
+
+        for (var z = 0; z < zones.Count; z++)
+        {
+            var zone = zones[z];
+            if (zone is null ||
+                !InUnit(zone.X) || !InUnit(zone.Y) || !InUnit(zone.Width) || !InUnit(zone.Height) ||
+                zone.X + zone.Width > 1 + 1e-9 || zone.Y + zone.Height > 1 + 1e-9)
+            {
+                errors.Add($"{label}: Ignorier-Zone {z + 1} muss mit Werten 0–1 innerhalb des Bildes liegen.");
+            }
+        }
+    }
+
+    private static bool InUnit(double value) => value is >= 0 and <= 1;
 
     private static void ValidateStream(StreamSettings stream, List<string> errors)
     {
