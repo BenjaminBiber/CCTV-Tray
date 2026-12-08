@@ -12,6 +12,30 @@ public class PlaylistClassifierTests
 
     private static CapturedPlaylist Captured(string url, string content) => new(new Uri(url), content);
 
+    [Theory]
+    [InlineData("https://h.example/hls/cam1/index.m3u8", true)]
+    [InlineData("https://h.example/hls/cam1/INDEX.M3U8?session=x", true)]
+    [InlineData("http://h.example/a.m3u8", true)]
+    [InlineData("https://h.example/hls/cam1/seg1.mp4", false)]
+    [InlineData("https://h.example/page?file=a.m3u8", false)]
+    [InlineData("blob:https://h.example/0000", false)]
+    public void IsPlaylistRequest_ChecksPathExtension(string url, bool expected)
+    {
+        Assert.Equal(expected, PlaylistClassifier.IsPlaylistRequest(new Uri(url)));
+    }
+
+    [Theory]
+    [InlineData("application/vnd.apple.mpegurl", true)]
+    [InlineData("application/x-mpegURL; charset=utf-8", true)]
+    [InlineData("audio/mpegurl", true)]
+    [InlineData("text/html", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void IsPlaylistContentType_KnowsHlsTypes(string? contentType, bool expected)
+    {
+        Assert.Equal(expected, PlaylistClassifier.IsPlaylistContentType(contentType));
+    }
+
     [Fact]
     public void IsMaster_RecognizesStreamInf()
     {
