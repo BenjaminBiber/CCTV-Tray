@@ -29,7 +29,7 @@ function focus(state, channel, channels) {
  *
  * Ereignisse: `select` (Klick, Kontextmenü, Taste 1–9; `channel`), `enter` (Enter: erster Kanal im Raster),
  * `step` (Pfeiltasten; `direction` ±1, mit Umlauf), `back` (Esc/Doppelklick in der Einzelansicht),
- * `toggleAudio`, `toggleSequencer`, `hidden` (Flyout unsichtbar: Ton aus), `channels` (Kamerawechsel per config).
+ * `advance` (Sequencer-Schritt zu `channel`, nur bei laufendem Sequencer), `toggleAudio`, `toggleSequencer`, `hidden` (Flyout unsichtbar: Ton aus), `channels` (Kamerawechsel per config).
  * `channels` enthält die Kanäle mit Kamera.
  * @param {ViewState} state
  * @param {ViewEvent} event
@@ -50,6 +50,12 @@ export function reduceView(state, event) {
         ? channels[0]
         : channels[(index + direction + channels.length) % channels.length];
       return focus(state, next, channels);
+    }
+    case 'advance': {
+      // Schritt des Sequencers: wie ein Kanalwechsel, aber der Sequencer läuft weiter.
+      if (state.mode !== 'single' || !state.sequencer || event.channel === state.focusedChannel) return state;
+      if (!channels.includes(event.channel)) return state;
+      return { mode: 'single', focusedChannel: event.channel, audioOn: false, sequencer: true };
     }
     case 'back':
       return state.mode === 'single' ? GRID : state;

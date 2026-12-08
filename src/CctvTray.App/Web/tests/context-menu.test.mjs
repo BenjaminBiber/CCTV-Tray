@@ -12,9 +12,15 @@ test('Einzelansicht: Snapshot, Ton, Sequencer, Zurück zum Raster', () => {
   assert.equal(items[1].label, 'Ton aus');
 });
 
-test('Snapshot und Sequencer sind ohne Freigabe deaktiviert', () => {
+test('Snapshot ist ohne Freigabe deaktiviert, der Sequencer ist verfügbar', () => {
   const items = menuItems({ mode: 'single', audioOn: false, sequencer: false });
   assert.equal(items[0].disabled, true);
-  assert.equal(items[2].disabled, true);
-  assert.equal(menuItems({ mode: 'single', audioOn: false, sequencer: false }, { snapshot: true, sequencer: true })[2].disabled, false);
+  assert.equal(items[2].disabled, false);
+  assert.equal(menuItems({ mode: 'single', audioOn: false, sequencer: false }, { snapshot: true })[0].disabled, false);
+  assert.equal(menuItems({ mode: 'single', audioOn: false, sequencer: false }, { sequencer: false })[2].disabled, true);
+});
+
+test('Sequencer-Eintrag wechselt zwischen an und aus', () => {
+  assert.equal(menuItems({ mode: 'single', audioOn: false, sequencer: false })[2].label, 'Sequencer an');
+  assert.equal(menuItems({ mode: 'single', audioOn: false, sequencer: true })[2].label, 'Sequencer aus');
 });

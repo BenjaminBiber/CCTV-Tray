@@ -53,8 +53,9 @@ export function createTile(camera, deps) {
   const label = element('div', 'osd-channel', channelLabel(current.channel, current.name));
   const clock = element('div', 'osd-clock', timestamp(new Date()));
   const rec = element('div', 'osd-rec', '● REC');
-  const audio = element('div', 'osd-audio', 'AUDIO ON');
-  osd.append(label, clock, rec, audio);
+  const status = element('div', 'osd-status');
+  status.append(element('div', 'osd-seq', 'SEQ'), element('div', 'osd-audio', 'AUDIO ON'));
+  osd.append(label, clock, rec, status);
   root.append(video, snow, overlay, osd);
 
   const log = (level, message) => send('log', { level, message: `${channelLabel(current.channel, current.name)}: ${message}` });
@@ -200,6 +201,13 @@ export function createTile(camera, deps) {
       if (on) video.removeAttribute('muted');
       else video.setAttribute('muted', '');
       root.classList.toggle('audio-on', on);
+    },
+    /**
+     * Zeigt `SEQ` im OSD, solange der Sequencer auf dieser Kachel läuft.
+     * @param {boolean} on
+     */
+    setSequencer(on) {
+      root.classList.toggle('seq-on', on);
     },
     /** Baut die Kachel ab, ohne `tile.state` zu senden. */
     dispose() {
