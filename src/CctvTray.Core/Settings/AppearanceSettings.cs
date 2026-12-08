@@ -17,7 +17,4 @@ public sealed record AppearanceSettings
 
     /// <summary>Flackern anzeigen.</summary>
     public bool Flicker { get; set; } = true;
-
-    /// <summary>Störung beim Kanalwechsel anzeigen.</summary>
-    public bool SwitchGlitch { get; set; } = true;
 }

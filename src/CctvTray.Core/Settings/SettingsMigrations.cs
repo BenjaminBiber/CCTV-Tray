@@ -5,7 +5,10 @@ namespace CctvTray.Core.Settings;
 /// <summary>Migrationskette <c>Migrate_n_to_n+1</c> für ältere <c>schemaVersion</c>en (research.md › R9).</summary>
 public static class SettingsMigrations
 {
-    private static readonly Dictionary<int, Func<JsonObject, JsonObject>> Steps = new();
+    private static readonly Dictionary<int, Func<JsonObject, JsonObject>> Steps = new()
+    {
+        [1] = Migrate_1_to_2,
+    };
 
     /// <summary>Hebt das JSON-Dokument auf <see cref="AppSettings.CurrentSchemaVersion"/>.</summary>
     /// <param name="root">Wurzelobjekt der Datei.</param>
@@ -31,6 +34,17 @@ public static class SettingsMigrations
             root = step(root);
             version++;
             root["schemaVersion"] = version;
+        }
+
+        return root;
+    }
+
+    /// <summary>Version 2 kennt keine Bildstörung beim Umschalten mehr: <c>appearance.switchGlitch</c> entfällt.</summary>
+    private static JsonObject Migrate_1_to_2(JsonObject root)
+    {
+        if (root["appearance"] is JsonObject appearance)
+        {
+            appearance.Remove("switchGlitch");
         }
 
         return root;
