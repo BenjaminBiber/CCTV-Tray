@@ -54,6 +54,7 @@ public static class Program
             builder.Services.AddSingleton<FlyoutController>();
 #if DEBUG
             builder.Services.AddTransient<DevProxyCheck>();
+            builder.Services.AddTransient<DevMonitor>();
             builder.Services.AddTransient<DevToggleTest>();
 #endif
             builder.Services.AddSingleton<App>();

@@ -2,14 +2,25 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; media-src 'self' blob:; connect-src 'self' https://proxy.cctv.invalid; worker-src blob:">
   <title>CCTV Tray</title>
-  <!-- Platzhalter: Raster, OSD und Effekte folgen mit der Retro-Monitor-Oberfläche (T035 ff.). -->
-  <style>
-    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  </style>
-</head>
-<body>
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/osd.css">
+  <link rel="stylesheet" href="css/crt.css">
+  <script src="vendor/hls.min.js"></script>
   <script type="module" src="js/main.js"></script>
+</head>
+<body class="fx-scanlines fx-curvature fx-flicker fx-osd look-original">
+  <main id="screen">
+    <div id="grid" class="grid" hidden></div>
+    <section id="empty" class="empty">
+      <p class="empty-title">NO CAMERAS</p>
+      <p class="empty-hint">Rechtsklick aufs Tray-Icon → Kameras verwalten</p>
+      <button id="manage" type="button" class="empty-button">Kameras verwalten…</button>
+    </section>
+    <div class="crt-scanlines" aria-hidden="true"></div>
+    <div class="crt-vignette" aria-hidden="true"></div>
+  </main>
 </body>
 </html>

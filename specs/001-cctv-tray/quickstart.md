@@ -28,7 +28,14 @@ node --test "src/CctvTray.App/Web/tests/*.test.mjs"
 
 Erwartung: alles grün. Die Core-Tests decken `FlyoutPlacement`, `ProxyUrl`, `PlaylistClassifier`,
 `UrlNormalizer`, `SettingsStore` (inkl. ungültiger Datei), `HotkeyParser`, `StreamLifecycle` und
-`SnapshotFileName` ab, die JS-Tests `grid-layout`, `tile-state` und `proxy-url`.
+`SnapshotFileName` ab, die JS-Tests `grid-layout`, `tile-state`, `proxy-url`, `noise`, `hls-setup`,
+`osd-format`, `camera-diff` und `appearance`.
+
+Monitor ohne Flyout prüfen (nur Debug-Build): `CCTVTray.exe --dev-monitor` öffnet `monitor.html` in
+einem 1280×720-Fenster, sendet die Kameras aus `settings.json` (Basisordner, ggf. `CCTVTRAY_HOME`)
+als `config` plus `streams.start` und loggt jedes `tile.state` mit der Zeit seit dem Start.
+Mit `--dev-exit-after=<s>` beendet sich die App nach s Sekunden, `--dev-screenshot=<datei.png>`
+speichert vorher einen Screenshot der WebView.
 
 ## Starten mit Referenzkonfiguration
 
