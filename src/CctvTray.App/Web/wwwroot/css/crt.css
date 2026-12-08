@@ -1,0 +1,59 @@
+/* CRT-Effekte und Farb-Looks als <body>-Klassen (research.md › R3, FR-020–FR-025). */
+
+.crt-scanlines,
+.crt-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+}
+
+/* Scanlines: 3-px-Periode, ~15 % Deckkraft */
+.fx-scanlines .crt-scanlines {
+  display: block;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.15) 2px,
+    rgba(0, 0, 0, 0.15) 3px
+  );
+  mix-blend-mode: multiply;
+}
+
+/* Angedeutete Wölbung: abgerundete Ecken, Vignette, innerer Schatten */
+.fx-curvature #screen {
+  border-radius: 4% / 7%;
+}
+
+.fx-curvature .crt-vignette {
+  display: block;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.55) 100%);
+  box-shadow: inset 0 0 4vmin rgba(0, 0, 0, 0.8);
+}
+
+/* Flimmern: Deckkraft des Overlays ±3 % bei ~8 Hz */
+.fx-flicker .crt-scanlines {
+  animation: crt-flicker 125ms steps(2, end) infinite;
+}
+
+@keyframes crt-flicker {
+  0% { opacity: 1; }
+  50% { opacity: 0.94; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-flicker .crt-scanlines {
+    animation: none;
+  }
+}
+
+/* Farb-Looks: Filter nur auf dem Video */
+.look-blackWhite .tile-video {
+  filter: grayscale(1) contrast(1.1);
+}
+
+.look-phosphorGreen .tile-video {
+  filter: grayscale(1) sepia(1) hue-rotate(70deg) saturate(2.5) brightness(0.9);
+}

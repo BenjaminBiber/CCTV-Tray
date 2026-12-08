@@ -53,6 +53,11 @@ public partial class App : Application
         {
             _ = _services.GetRequiredService<DevProxyCheck>().RunAsync(this);
         }
+
+        if (e.Args.Contains(DevMonitor.Argument))
+        {
+            _ = _services.GetRequiredService<DevMonitor>().RunAsync(this, e.Args);
+        }
 #endif
     }
 

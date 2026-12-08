@@ -1,5 +1,6 @@
 .claude/settings.local.json
 graphify-out/
+artifacts/
 bin/
 obj/
 *.user

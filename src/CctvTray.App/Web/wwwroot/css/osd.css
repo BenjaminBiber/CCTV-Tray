@@ -1,0 +1,91 @@
+/* OSD im Bild (research.md › R3, contracts/ui-contract.md › OSD-Texte). */
+
+@font-face {
+  font-family: "VT323";
+  src: url("../fonts/VT323-Regular.ttf") format("truetype");
+  font-display: block;
+}
+
+.osd,
+.tile-overlay,
+.cell-empty,
+.empty-title {
+  font-family: "VT323", monospace;
+  color: #fff;
+  letter-spacing: 0.04em;
+  /* 1 px schwarze Kontur */
+  text-shadow:
+    -1px -1px 0 #000, 1px -1px 0 #000,
+    -1px 1px 0 #000, 1px 1px 0 #000;
+  -webkit-text-stroke: 0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.osd {
+  position: absolute;
+  inset: 0;
+  font-size: clamp(11px, 7.5cqh, 42px);
+  line-height: 1;
+}
+
+.osd-channel {
+  position: absolute;
+  top: 5cqh;
+  left: 3.5cqw;
+}
+
+.osd-clock {
+  position: absolute;
+  bottom: 5cqh;
+  left: 3.5cqw;
+}
+
+.osd-rec {
+  position: absolute;
+  top: 5cqh;
+  right: 3.5cqw;
+  display: none;
+  color: #fff;
+  animation: osd-rec-blink 1s steps(1, end) infinite;
+}
+
+.osd-rec::first-letter {
+  color: #f22;
+}
+
+/* ● REC nur im Zustand live */
+.tile[data-state="live"] .osd-rec {
+  display: block;
+}
+
+/* OSD abschaltbar über fx-osd; Statusmeldungen bleiben sichtbar. */
+body:not(.fx-osd) .osd {
+  display: none;
+}
+
+@keyframes osd-rec-blink {
+  0% { visibility: visible; }
+  50% { visibility: hidden; }
+}
+
+.tile-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: clamp(14px, 12cqh, 72px);
+}
+
+.tile-overlay:empty {
+  display: none;
+}
+
+.cell-empty {
+  font-size: clamp(12px, 9cqh, 56px);
+  color: #aaa;
+}
+
+.empty-title {
+  font-size: 48px;
+}
