@@ -1,0 +1,128 @@
+/* Raster, Kacheln und Leerzustand von monitor.html (data-model.md › 6.4 GridLayout). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  user-select: none;
+}
+
+#screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+/* Spalten und Zeilen setzt main.js aus layoutFor(n). */
+.grid {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  gap: 2px;
+  background: #111;
+}
+
+.grid[hidden] {
+  display: none;
+}
+
+.tile,
+.cell-empty {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #000;
+  container-type: size;
+}
+
+.tile-video,
+.tile-noise {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tile-video {
+  object-fit: contain;
+  background: #000;
+}
+
+.tile-noise {
+  display: none;
+  image-rendering: pixelated;
+  opacity: 0.85;
+}
+
+.tile[data-state="connecting"] .tile-noise,
+.tile[data-state="nosignal"] .tile-noise {
+  display: block;
+}
+
+.tile[data-state="connecting"] .tile-video,
+.tile[data-state="nosignal"] .tile-video {
+  visibility: hidden;
+}
+
+.cell-empty {
+  display: grid;
+  place-items: center;
+}
+
+/* Leerzustand ohne Kameras. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  width: 100%;
+  height: 100%;
+  padding: 1em;
+  text-align: center;
+}
+
+.empty[hidden] {
+  display: none;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.empty-hint {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  color: #bbb;
+}
+
+.empty-button {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  padding: 0.4em 1.2em;
+  color: #eee;
+  background: #222;
+  border: 1px solid #555;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.empty-button:hover,
+.empty-button:focus-visible {
+  background: #333;
+  border-color: #888;
+  outline: none;
+}

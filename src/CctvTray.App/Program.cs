@@ -51,6 +51,7 @@ public static class Program
             builder.Services.AddSingleton<WebViewHost>();
 #if DEBUG
             builder.Services.AddTransient<DevProxyCheck>();
+            builder.Services.AddTransient<DevMonitor>();
 #endif
             builder.Services.AddSingleton<App>();
 

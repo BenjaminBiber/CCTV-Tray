@@ -1,4 +1,5 @@
 graphify-out/
+artifacts/
 bin/
 obj/
 *.user

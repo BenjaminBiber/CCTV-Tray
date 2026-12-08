@@ -22,8 +22,11 @@ und Canvas-Snapshots wären „tainted“.
 - hls.js lädt alle Playlists und Segmente über eine umgeschriebene URL auf dem virtuellen Host
   `https://proxy.cctv.invalid/<scheme>/<host[:port]>/<pfad>?<query>`
   (Schema: [contracts/stream-proxy.md](contracts/stream-proxy.md)). Umgeschrieben wird in
-  `xhrSetup` von hls.js (`xhr.open('GET', toProxy(url), true)`). hls.js löst relative URLs
-  weiterhin gegen die **Original**-URL auf, deshalb bleiben relative Segmentpfade korrekt.
+  `xhrSetup` von hls.js (`xhr.open('GET', toProxy(url), true)`). Von sich aus würde hls.js
+  relative URLs gegen `xhr.responseURL`, also die Proxy-Adresse, auflösen (wurzelrelative Pfade
+  `/…` gingen dabei verloren). Deshalb meldet ein abgeleiteter Loader (`originalUrlLoader` in
+  `js/hls-setup.js`) die angefragte **Original**-URL als Antwort-URL; relative Pfade werden so
+  gegen das Original aufgelöst und erst beim Laden auf den Proxy abgebildet.
 - Der Host bearbeitet diese Anfragen mit einem `HttpClient` **pro Kamera**
   (`SocketsHttpHandler`, eigener `CookieContainer`, `AllowAutoRedirect = true`, max. 5 Redirects)
   und gibt Body, Status und `Content-Type` zurück. `proxy.cctv.invalid` ist zwar ein anderer

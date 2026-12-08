@@ -105,9 +105,10 @@ src/
     │   │   ├── monitor.html  preview.html
     │   │   ├── css/          crt.css osd.css layout.css
     │   │   ├── js/           main.js grid-layout.js tile-state.js tile.js proxy-url.js noise.js bridge.js sequencer.js
+    │   │   │                 hls-setup.js osd-format.js camera-diff.js appearance.js
     │   │   ├── fonts/        VT323-Regular.ttf (+ OFL.txt)
     │   │   └── vendor/       hls.min.js VERSIONS.md LICENSE-hls.js
-    │   └── tests/                  # node --test: grid-layout, tile-state, proxy-url
+    │   └── tests/                  # node --test: grid-layout, tile-state, proxy-url, noise, hls-setup, osd-format, camera-diff, appearance
     ├── Discovery/                  # StreamDiscoveryService (unsichtbare InPrivate-WebView2)
     ├── Dialogs/                    # CamerasWindow, CameraEditWindow, DiscoveryWindow, SettingsWindow, AboutWindow (+ ViewModels)
     ├── Platform/                   # Win32-Interop: NotifyIconRect, MonitorInfo, AppBar, HotkeyService, AutostartService, SingleInstance (Mutex+Pipe), PowerEvents
