@@ -83,6 +83,9 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll")]
     internal static partial int SetForegroundWindow(nint hWnd);
 
+    [LibraryImport("user32.dll")]
+    internal static unsafe partial int GetWindowRect(nint hWnd, Rect* rect);
+
     [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     internal static partial nint GetWindowLongPtr(nint hWnd, int index);
 

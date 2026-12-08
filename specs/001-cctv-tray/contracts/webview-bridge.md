@@ -37,6 +37,7 @@ Seite: `https://app.cctv.invalid/monitor.html` (Flyout). Der Discovery-Dialog ve
 | `pin.toggle` | `{}` | Pin umschalten (Knopf im Web-Rahmen) |
 | `settings.open` | `{}` | Einstellungsdialog öffnen |
 | `cameras.manage` | `{}` | Kameradialog öffnen (Leerzustand-Knopf „NO CAMERAS“) |
+| `flyout.close` | `{}` | Flyout ausblenden (`Esc` im Raster; das Web entscheidet anhand der Ansicht, der Host ignoriert es bei angepinntem Flyout) |
 | `log` | `{ level: "debug"\|"info"\|"warn"\|"error", message, stack? }` | in Serilog schreiben (max. 4 KB pro Nachricht, gekürzt) |
 
 ## Invarianten

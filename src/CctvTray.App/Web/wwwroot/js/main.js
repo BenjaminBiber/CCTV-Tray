@@ -124,6 +124,13 @@ on('network.resume', () => {
 
 document.getElementById('manage').addEventListener('click', () => send('cameras.manage'));
 
+document.addEventListener('keydown', (event) => {
+  // Esc schließt das Flyout im Raster; die Einzelansicht fängt Esc später selbst ab (contracts/ui-contract.md).
+  if (event.key === 'Escape' && !event.defaultPrevented) {
+    send('flyout.close');
+  }
+});
+
 window.addEventListener('online', () => {
   for (const tile of tiles.values()) tile.retryNow();
 });
