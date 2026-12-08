@@ -47,6 +47,20 @@ public class SimulatedLivePlaylistTests
     }
 
     [Fact]
+    public void FragmentedMp4_KeepsInitSegment()
+    {
+        var vod = HlsPlaylistParser.Parse(
+            "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MAP:URI=\"init.mp4\"\n"
+            + string.Concat(Enumerable.Range(0, 10).Select(i => $"#EXTINF:2.000,\nseg_{i:000}.m4s\n"))
+            + "#EXT-X-ENDLIST\n",
+            Base)!;
+
+        var live = HlsPlaylistParser.Parse(SimulatedLivePlaylist.Build(vod, TimeSpan.FromSeconds(16)), Base)!;
+
+        Assert.All(live.Segments, s => Assert.Equal(new Uri(Base, "init.mp4"), s.InitUri));
+    }
+
+    [Fact]
     public void AfterClipEnd_StaysAtLastWindowWithoutEndList()
     {
         var live = Live(8, 1000);

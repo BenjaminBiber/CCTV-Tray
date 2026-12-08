@@ -16,6 +16,8 @@ public sealed class HlsSegmentFetcher
     /// <summary>Anzahl der vorgehaltenen letzten Segmente (für das Ereignisbild).</summary>
     public const int RecentCount = 3;
 
+    private const int MaxExactBuffer = 64 * 1024 * 1024;
+
     private static readonly TimeSpan FallbackInterval = TimeSpan.FromSeconds(1);
     private static readonly Dictionary<string, string> RequestHeaders = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -80,6 +82,8 @@ public sealed class HlsSegmentFetcher
         var last = resumeAfter;
         var gap = false;
         var resolvedVariant = false;
+        Uri? initLoaded = null;
+        var init = ReadOnlyMemory<byte>.Empty;
 
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -127,6 +131,28 @@ public sealed class HlsSegmentFetcher
                 last = entry.Sequence;
                 gap = false;
 
+                if (entry.InitUri is { } initUri && initUri != initLoaded)
+                {
+                    var (initBytes, initType, initError) = await LoadAsync(initUri, cancellationToken).ConfigureAwait(false);
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        yield break;
+                    }
+
+                    if (initBytes is null)
+                    {
+                        gap = true;
+                        yield return new HlsFetchResult(null, initError, initUri);
+                        continue;
+                    }
+
+                    // Ein neues Init-Segment (andere Kodierung) braucht einen neuen Dekoder.
+                    discontinuity |= initLoaded is not null;
+                    initLoaded = initUri;
+                    init = initBytes.Value;
+                    _proxy.SegmentCache?.Put(initUri, init, initType);
+                }
+
                 var (bytes, contentType, segmentError) = await LoadAsync(entry.Uri, cancellationToken).ConfigureAwait(false);
                 if (cancellationToken.IsCancellationRequested)
                 {
@@ -140,7 +166,11 @@ public sealed class HlsSegmentFetcher
                     continue;
                 }
 
-                var segment = new HlsSegment(entry.Sequence, entry.Duration, entry.Uri, bytes.Value, discontinuity);
+                var segment = new HlsSegment(entry.Sequence, entry.Duration, entry.Uri, bytes.Value, discontinuity)
+                {
+                    InitUri = entry.InitUri,
+                    Init = entry.InitUri is null ? ReadOnlyMemory<byte>.Empty : init,
+                };
                 _proxy.SegmentCache?.Put(entry.Uri, bytes.Value, contentType);
                 Remember(segment);
                 yield return new HlsFetchResult(segment, null, entry.Uri);
@@ -201,9 +231,24 @@ public sealed class HlsSegmentFetcher
                     return (null, null, $"status {response.StatusCode}");
                 }
 
+                var contentType = response.Headers.FirstOrDefault(h => h.Key == "Content-Type").Value;
+                var length = response.Headers.FirstOrDefault(h => h.Key == "Content-Length").Value;
+                if (int.TryParse(length, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var size)
+                    && size is > 0 and <= MaxExactBuffer)
+                {
+                    // Bekannte Länge: genau ein Puffer statt wachsendem MemoryStream plus Kopie (weniger Large Object Heap).
+                    var exact = new byte[size];
+                    var read = await content.ReadAtLeastAsync(exact, size, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
+                    if (read == size)
+                    {
+                        return (exact, contentType, null);
+                    }
+
+                    return (null, null, "upstream");
+                }
+
                 using var buffer = new MemoryStream();
                 await content.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
-                var contentType = response.Headers.FirstOrDefault(h => h.Key == "Content-Type").Value;
                 return (buffer.ToArray(), contentType, null);
             }
         }

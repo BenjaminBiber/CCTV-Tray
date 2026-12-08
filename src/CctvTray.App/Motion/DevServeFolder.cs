@@ -95,9 +95,12 @@ public sealed class DevServeFolder : IAsyncDisposable
             return;
         }
 
-        context.Response.ContentType = path.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)
-            ? "application/vnd.apple.mpegurl"
-            : "video/mp2t";
+        context.Response.ContentType = Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".m3u8" => "application/vnd.apple.mpegurl",
+            ".mp4" or ".m4s" => "video/mp4",
+            _ => "video/mp2t",
+        };
         await context.Response.SendFileAsync(path).ConfigureAwait(false);
     }
 

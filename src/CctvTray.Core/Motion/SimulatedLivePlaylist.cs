@@ -41,9 +41,16 @@ public static class SimulatedLivePlaylist
         builder.Append("#EXTM3U\n#EXT-X-VERSION:3\n");
         builder.Append(CultureInfo.InvariantCulture, $"#EXT-X-TARGETDURATION:{(int)Math.Ceiling(target.TotalSeconds)}\n");
         builder.Append(CultureInfo.InvariantCulture, $"#EXT-X-MEDIA-SEQUENCE:{first}\n");
+        Uri? map = null;
         for (var i = first; i < available; i++)
         {
             var segment = vod.Segments[i];
+            if (segment.InitUri is { } init && init != map)
+            {
+                map = init;
+                builder.Append("#EXT-X-MAP:URI=\"").Append(init.AbsoluteUri).Append("\"\n");
+            }
+
             builder.Append(CultureInfo.InvariantCulture, $"#EXTINF:{segment.Duration.TotalSeconds:0.000},\n");
             builder.Append(segment.Uri.AbsoluteUri).Append('\n');
         }

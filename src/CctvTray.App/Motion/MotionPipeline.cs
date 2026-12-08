@@ -38,6 +38,7 @@ public sealed class MotionPipeline : IAsyncDisposable
     private long? _lastSequence;
     private volatile bool _stoppingDecoder;
     private volatile bool _decoderCrashed;
+    private long _frames;
 
     /// <summary>Erzeugt die Pipeline; sie läuft erst nach <see cref="Start"/>.</summary>
     /// <param name="target">Kamera und Erkennungswerte.</param>
@@ -165,6 +166,7 @@ public sealed class MotionPipeline : IAsyncDisposable
         var cancellationToken = run.Token;
         var fetcher = new HlsSegmentFetcher(_proxy, _time);
         MotionDecoderProcess? decoder = null;
+        Uri? decoderInit = null;
         Task reader = Task.CompletedTask;
         string? lastError = null;
         _decoderCrashed = false;
@@ -181,9 +183,11 @@ public sealed class MotionPipeline : IAsyncDisposable
 
                 var arrived = _time.GetUtcNow();
                 LogSegment(_logger, _target.Name, segment.Sequence, segment.Bytes.Length);
-                if (decoder is not null && (segment.Discontinuity || decoder.Exited.IsCompleted))
+                // Neues Init-Segment oder Wechsel zwischen MPEG-TS und fMP4 braucht ebenfalls einen neuen Dekoder.
+                var restart = segment.Discontinuity || segment.InitUri != decoderInit;
+                if (decoder is not null && (restart || decoder.Exited.IsCompleted))
                 {
-                    if (!segment.Discontinuity)
+                    if (!restart)
                     {
                         return "Dekoder beendet";
                     }
@@ -198,9 +202,15 @@ public sealed class MotionPipeline : IAsyncDisposable
                     _timeline.Reset();
                     _detector.Reset();
                     _stoppingDecoder = false;
-                    decoder = MotionDecoderProcess.Start(_ffmpegPath, _job, _decoderLogger, _time, _target.Name);
+                    decoder = MotionDecoderProcess.Start(
+                        _ffmpegPath, _job, _decoderLogger, _time, _target.Name, segment.IsFragmentedMp4);
+                    decoderInit = segment.InitUri;
                     var current = decoder;
                     reader = Task.Run(() => ReadFramesAsync(current, run), CancellationToken.None);
+                    if (segment.IsFragmentedMp4 && !await decoder.WriteAsync(segment.Init, cancellationToken).ConfigureAwait(false))
+                    {
+                        break;
+                    }
                 }
 
                 _timeline.Add(segment, arrived);
@@ -242,6 +252,8 @@ public sealed class MotionPipeline : IAsyncDisposable
             LogFailed(_logger, ex, _target.Name);
         }
 
+        LogFrames(_logger, _target.Name, Interlocked.Exchange(ref _frames, 0));
+
         // Der Detektor beginnt mit dem nächsten Dekoder neu; eine laufende Bewegung endet hier.
         await EndOpenEventAsync().ConfigureAwait(false);
     }
@@ -269,6 +281,7 @@ public sealed class MotionPipeline : IAsyncDisposable
         await foreach (var frame in decoder.ReadFramesAsync(cancellationToken).ConfigureAwait(false))
         {
             var streamTime = index++ * MotionFfmpegArguments.FrameInterval;
+            Interlocked.Increment(ref _frames);
             var result = _detector.Process(frame.Span, streamTime);
             if (result.Active)
             {
@@ -296,7 +309,7 @@ public sealed class MotionPipeline : IAsyncDisposable
 
         var grabbed = position is not null && await _grabber.GrabAsync(
             _ffmpegPath,
-            position.Segment.Bytes,
+            position.Segment,
             position.Offset,
             _store.GetFullPath(started.ImageFile!),
             _store.GetFullPath(started.ThumbFile!),
@@ -373,6 +386,9 @@ public sealed class MotionPipeline : IAsyncDisposable
 
     private static void LogDiscontinuity(ILogger logger, string camera, long sequence) =>
         logger.LogInformation("Bewegung {Camera}: Diskontinuität vor Segment {Sequence}, Dekoder startet neu", camera, sequence);
+
+    private static void LogFrames(ILogger logger, string camera, long frames) =>
+        logger.LogInformation("Bewegung {Camera}: {Frames} Frames analysiert", camera, frames);
 
     private static void LogDecoderLost(ILogger logger, string camera, int processId) =>
         logger.LogWarning("Bewegung {Camera}: Dekoder (PID {ProcessId}) unerwartet beendet", camera, processId);
