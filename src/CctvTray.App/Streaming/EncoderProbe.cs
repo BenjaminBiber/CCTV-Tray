@@ -9,7 +9,7 @@ namespace CctvTray.App.Streaming;
 /// Ermittelt den H.264-Encoder: <c>ffmpeg -encoders</c> lesen, Kandidaten per 1-s-lavfi-Probe prüfen
 /// (<see cref="EncoderSelector"/>). Ein Ergebnis gilt für den ganzen App-Lauf.
 /// </summary>
-public sealed partial class EncoderProbe
+public sealed class EncoderProbe
 {
     /// <summary>Höchstdauer eines einzelnen ffmpeg-Aufrufs.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
@@ -124,18 +124,19 @@ public sealed partial class EncoderProbe
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Encoder-Wahl: verfügbar {Encoders}")]
-    private static partial void LogAvailable(ILogger logger, string encoders);
+    // Kein [LoggerMessage]: Der Generator läuft im WPF-Hilfsprojekt (*_wpftmp.csproj) ab SDK 10.0.4xx doppelt (CS0757/CS0102).
+    private static void LogAvailable(ILogger logger, string encoders) =>
+        logger.LogInformation("Encoder-Wahl: verfügbar {Encoders}", encoders);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Encoder-Wahl: Probe {Encoder} → Code {ExitCode}")]
-    private static partial void LogProbe(ILogger logger, string encoder, int exitCode);
+    private static void LogProbe(ILogger logger, string encoder, int exitCode) =>
+        logger.LogInformation("Encoder-Wahl: Probe {Encoder} → Code {ExitCode}", encoder, exitCode);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Encoder-Wahl: {Encoder} ({Milliseconds} ms)")]
-    private static partial void LogSelected(ILogger logger, string encoder, long milliseconds);
+    private static void LogSelected(ILogger logger, string encoder, long milliseconds) =>
+        logger.LogInformation("Encoder-Wahl: {Encoder} ({Milliseconds} ms)", encoder, milliseconds);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Encoder-Wahl: ffmpeg {Arguments} antwortet nicht innerhalb von {Seconds} s")]
-    private static partial void LogTimeout(ILogger logger, string arguments, double seconds);
+    private static void LogTimeout(ILogger logger, string arguments, double seconds) =>
+        logger.LogWarning("Encoder-Wahl: ffmpeg {Arguments} antwortet nicht innerhalb von {Seconds} s", arguments, seconds);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Encoder-Wahl: ffmpeg konnte nicht gestartet werden")]
-    private static partial void LogStartFailed(ILogger logger, Exception exception);
+    private static void LogStartFailed(ILogger logger, Exception exception) =>
+        logger.LogError(exception, "Encoder-Wahl: ffmpeg konnte nicht gestartet werden");
 }
