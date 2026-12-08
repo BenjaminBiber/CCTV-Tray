@@ -5,7 +5,14 @@
 # Flyout schließen, 70 s warten, dann 60 s geschlossen messen. CPU = Summe CCTVTray + aller msedgewebview2-
 # Nachfahren, bezogen auf alle logischen Kerne. Ergebnis: Markdown-Tabelle auf der Konsole und in
 # artifacts/measure.md, Exit-Code 0, wenn alle Ziele erreicht sind.
+# Stream-Modus (specs/002 SC-103): powershell -ExecutionPolicy Bypass -File tools/measure.ps1 -Stream [-VideoDevice "<name>"]
+#   [-Quality 720p] [-StreamSeconds 60]: sendet ohne -VideoDevice die Testquelle, misst nach 10 s Anlauf die CPU des
+#   ffmpeg-Kindprozesses (und der App) über StreamSeconds; Ergebnis in artifacts/measure-stream.md, Ziel ffmpeg < 15 %.
 param(
+    [switch]$Stream,
+    [string]$VideoDevice = '',
+    [string]$Quality = '720p',
+    [int]$StreamSeconds = 60,
     [string[]]$Streams = @(
         'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
         'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
@@ -26,6 +33,77 @@ $cores = [Environment]::ProcessorCount
 $home_ = Join-Path ([System.IO.Path]::GetTempPath()) "cctvtray-measure-$PID"
 Remove-Item -Recurse -Force $home_ -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $home_ | Out-Null
+
+if ($Stream) {
+    if (Get-Process CCTVTray -ErrorAction SilentlyContinue) { throw 'Es läuft bereits eine CCTV-Tray-Instanz.' }
+    $streamSettings = @{ quality = $Quality; port = 47124 }
+    if ($VideoDevice) { $streamSettings.videoDevice = $VideoDevice }
+    @{ schemaVersion = 2; cameras = @(); stream = $streamSettings } | ConvertTo-Json -Depth 5 |
+        Set-Content -Path (Join-Path $home_ 'settings.json') -Encoding UTF8
+    $appArgs = @('--dev-stream-start')
+    if (-not $VideoDevice) { $appArgs += '--dev-stream-testsrc' }
+    $env:CCTVTRAY_HOME = $home_
+    $app = Start-Process -FilePath $exe -ArgumentList $appArgs -PassThru
+    $env:CCTVTRAY_HOME = $null
+    $logText = { Get-ChildItem (Join-Path $home_ 'logs') -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object {
+        $s = [System.IO.File]::Open($_.FullName, 'Open', 'Read', 'ReadWrite')
+        try { (New-Object System.IO.StreamReader($s)).ReadToEnd() } finally { $s.Dispose() } } }
+    try {
+        $deadline = (Get-Date).AddSeconds(30)
+        while (-not ((& $logText) -match 'dev-stream: live=') -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+        $result = [regex]::Match((& $logText), 'dev-stream: live=(\w+)').Groups[1].Value
+        if ($result -ne 'true') { throw "Sendung nicht live ($result), siehe $home_\logs" }
+        $encoder = [regex]::Match((& $logText), 'Encoder-Wahl: (\S+) \(').Groups[1].Value
+        $ffId = [int](Get-CimInstance Win32_Process -Filter "Name = 'ffmpeg.exe' AND ParentProcessId = $($app.Id)").ProcessId
+        $ff = Get-Process -Id $ffId
+        Write-Host "Live mit $encoder, ffmpeg PID $ffId; 10 s Anlauf, dann $StreamSeconds s Messung …"
+        Start-Sleep -Seconds 10
+        $samples = @()
+        $ff.Refresh(); $app.Refresh()
+        $ff0 = $ff.TotalProcessorTime.TotalSeconds; $app0 = $app.TotalProcessorTime.TotalSeconds; $t0 = Get-Date
+        $start = $t0; $ffStart = $ff0; $appStart = $app0
+        while (((Get-Date) - $start).TotalSeconds -lt $StreamSeconds) {
+            Start-Sleep -Seconds 5
+            if ($ff.HasExited) { throw "ffmpeg wurde während der Messung beendet, siehe $home_\logs" }
+            $ff.Refresh()
+            $ff1 = $ff.TotalProcessorTime.TotalSeconds; $t1 = Get-Date
+            $samples += [math]::Max(0.0, ($ff1 - $ff0) / ($t1 - $t0).TotalSeconds / $cores * 100)
+            $ff0 = $ff1; $t0 = $t1
+        }
+        $ff.Refresh(); $app.Refresh()
+        $elapsed = ((Get-Date) - $start).TotalSeconds
+        $ffMean = ($ff.TotalProcessorTime.TotalSeconds - $ffStart) / $elapsed / $cores * 100
+        $ffMax = ($samples | Measure-Object -Maximum).Maximum
+        $appMean = ($app.TotalProcessorTime.TotalSeconds - $appStart) / $elapsed / $cores * 100
+        $ffMem = $ff.PrivateMemorySize64 / 1MB
+    }
+    finally {
+        if (-not $app.HasExited) {
+            $env:CCTVTRAY_HOME = $home_
+            Start-Process -FilePath $exe -ArgumentList '--dev-exit' -Wait
+            $env:CCTVTRAY_HOME = $null
+            if (-not $app.WaitForExit(10000)) { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue }
+        }
+    }
+
+    $source = if ($VideoDevice) { 'Webcam ' + $VideoDevice } else { 'Testquelle testsrc2' }
+    $cpuName = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim()
+    $ok = $ffMean -lt 15
+    $md = @(
+        "| Messung | Wert | Ziel |",
+        "|---|---|---|",
+        ("| Quelle / Qualität / Encoder | {0} / {1} / {2} | – |" -f $source, $Quality, $encoder),
+        ("| CPU ffmpeg ({0} s, Mittel / Max 5-s-Fenster, {1} logische Kerne, {2}) | {3:F1} % / {4:F1} % | < 15 % |" -f $StreamSeconds, $cores, $cpuName, $ffMean, $ffMax),
+        ("| CPU CCTVTray (HTTP-Server, ohne Zuschauer) | {0:F2} % | – |" -f $appMean),
+        ("| Privater Speicher ffmpeg | {0:F0} MB | – |" -f $ffMem)
+    ) -join "`n"
+    Write-Host $md
+    Set-Content -Path (Join-Path $artifacts 'measure-stream.md') -Value $md -Encoding UTF8
+    Write-Host ($(if ($ok) { 'PASS' } else { 'FAIL' }))
+    if ($ok) { Remove-Item -Recurse -Force $home_ -ErrorAction SilentlyContinue } else { Write-Host "Log: $home_\logs" }
+    exit ($(if ($ok) { 0 } else { 1 }))
+}
+
 $i = 0
 # Gleiche Adressen sind in settings.json verboten; Wiederholungen bekommen einen Query-Parameter.
 $seen = @{}

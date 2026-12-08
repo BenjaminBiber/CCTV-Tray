@@ -128,6 +128,7 @@ public partial class App : Application
 
         _hotkeys.Pressed += (_, _) => _flyout.Toggle();
         _singleInstance.ShowRequested += (_, _) => Dispatcher.BeginInvoke(_flyout.Show);
+        _singleInstance.DevMessageReceived += (_, message) => Dispatcher.BeginInvoke(() => OnDevMessage(message));
         _singleInstance.Listen(_logger);
 
         LoadConfig(notifyOnSuccess: false);
@@ -137,6 +138,11 @@ public partial class App : Application
         if (e.Args.Contains(ShowArgument))
         {
             Dispatcher.BeginInvoke(_flyout.Show, DispatcherPriority.ApplicationIdle);
+        }
+
+        if (DevMode.IsEnabled)
+        {
+            StartDevStream(e.Args);
         }
 
 #if DEBUG
@@ -394,6 +400,47 @@ public partial class App : Application
         _powerEvents.Simulate(DevResumeArgument);
     }
 #endif
+
+    /// <summary>Debug-Argumente <c>--dev-stream-testsrc</c> und <c>--dev-stream-start</c> (auch Release mit <c>CCTVTRAY_DEV=1</c>).</summary>
+    private void StartDevStream(string[] args)
+    {
+        var stream = _services.GetRequiredService<StreamSessionService>();
+        stream.UseTestSource = args.Contains(DevMode.StreamTestSourceArgument);
+        if (args.Contains(DevMode.StreamStartArgument))
+        {
+            _ = DevStartStreamAsync(stream);
+        }
+    }
+
+    private async Task DevStartStreamAsync(StreamSessionService stream)
+    {
+        _logger.LogInformation("dev-stream: Start angefordert");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var live = await stream.StartStreamingAsync();
+        _logger.LogInformation("dev-stream: live={Live} nach {Milliseconds} ms (Fehler: {Error})",
+            live, watch.ElapsedMilliseconds, stream.LastError ?? "–");
+    }
+
+    /// <summary>Von einer zweiten Instanz weitergeleitetes Debug-Argument (<see cref="DevMode.ForwardedArguments"/>).</summary>
+    private void OnDevMessage(string message)
+    {
+        var stream = _services.GetRequiredService<StreamSessionService>();
+        switch (message)
+        {
+            case DevMode.StreamStartArgument:
+                _ = DevStartStreamAsync(stream);
+                break;
+            case DevMode.StreamStopArgument:
+                _ = stream.StopStreamingAsync();
+                break;
+            case DevMode.StreamSuspendArgument:
+                stream.SimulateSuspend();
+                break;
+            case DevMode.ExitArgument:
+                Shutdown(0);
+                break;
+        }
+    }
 
     private void LoadConfig(bool notifyOnSuccess)
     {

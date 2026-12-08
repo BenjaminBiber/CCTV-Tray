@@ -34,24 +34,37 @@ Adressen aus dem lokalen Netz, und zählt die Zuschauer. Bedient wird das über 
 - **ffmpeg-Aufruf** (Beispiel 720p, ohne Ton):
 
   ```text
-  ffmpeg -hide_banner -loglevel warning -nostdin
+  ffmpeg -hide_banner -loglevel warning -nostats
     -f dshow -rtbufsize 64M -video_size 1280x720 -framerate 15 -i video=<Gerät>
     -vf scale=-2:720,format=yuv420p,fps=15
-    -c:v <encoder> -b:v 2500k -maxrate 2500k -bufsize 5000k -g 30 -keyint_min 30 [encoderspezifisch: -bf 0, Low-Latency-Preset]
+    -c:v <encoder> -b:v 2500k -maxrate 2500k -bufsize 5000k -g 30 -keyint_min 30 [encoderspezifisch, siehe unten]
     -an
     -f hls -hls_time 2 -hls_list_size 6
     -hls_flags delete_segments+omit_endlist+independent_segments+temp_file
     -hls_segment_filename <dir>\seg_%05d.ts <dir>\index.m3u8
   ```
 
+  - Kein `-nostdin`, weil der Stopp `q` auf stdin schreibt; `-nostats` hält Fortschrittszeilen aus dem Log.
+  - Encoderspezifisch: `h264_nvenc` `-preset p4 -tune ll -bf 0`, `h264_qsv` `-preset veryfast -bf 0`,
+    `h264_amf` `-usage lowlatency -bf 0`, `h264_mf` `-rate_control cbr -scenario live_streaming`,
+    `libopenh264` `-allow_skip_frames 1`.
   - Mit Mikrofon: `-i video=<Gerät>:audio=<Mikrofon>` und `-c:a aac -b:a 96k -ar 48000`.
   - Qualitäten: 480p (854×480, 1000k), 720p (1280×720, 2500k), 1080p (1920×1080, 4500k), jeweils 15 fps.
-  - Scheitert das Öffnen mit `-video_size`/`-framerate`, folgt ein zweiter Versuch ohne beide Optionen
-    (Skalierung übernimmt `-vf`).
+  - Scheitert das Öffnen mit `-video_size`/`-framerate` (ffmpeg endet vor dem ersten Segment), folgt ein zweiter
+    Versuch ohne beide Optionen (Skalierung übernimmt `-vf`). Läuft ffmpeg, liefert aber nach 10 s kein Segment, gilt der
+    Start ohne zweiten Versuch als gescheitert.
   - Gerätenamen mit Sonderzeichen werden für die Argumentliste korrekt maskiert (`ProcessStartInfo.ArgumentList`).
 - **Testquelle**: Debug-Argument `--dev-stream-testsrc` ersetzt die dshow-Eingabe durch
-  `-re -f lavfi -i testsrc2=size=1280x720:rate=15` (plus `sine` bei Ton). Damit laufen Tests und
-  Screenshots auf Rechnern ohne Webcam, etwa in der CI.
+  `-re -f lavfi -i testsrc2=size=<Größe der Qualität>:rate=15` (plus `-re -f lavfi -i sine=frequency=440:sample_rate=48000`
+  und `-map 0:v:0 -map 1:a:0` bei Ton). Damit laufen Tests und Screenshots auf Rechnern ohne Webcam, etwa in der CI.
+- **Debug-Argumente** (Debug-Build oder Release mit `CCTVTRAY_DEV=1`): `--dev-stream-testsrc`, `--dev-stream-start`;
+  `--dev-stream-start`, `--dev-stream-stop`, `--dev-stream-suspend` und `--dev-exit` leitet eine zweite Instanz über die
+  Einzelinstanz-Pipe an die laufende weiter. `tools/verify-stream.ps1` prüft damit Start, Stopp, Fehler, Standby,
+  App-Ende und den harten Abbruch; `tools/measure.ps1 -Stream [-VideoDevice <Name>]` misst die CPU von ffmpeg.
+- **Zustände** (`StreamSessionState`): `Stopped → Starting → Live → Stopping → Stopped`; `Starting|Live → Failed → Stopped`
+  (Failed räumt sofort auf und meldet den Grund); dazu `Starting → Stopping` für Stopp, Standby oder App-Ende vor dem
+  ersten Segment. Die Orchestrierung (`StreamSession`) liegt in Core und ist mit einem Encoder-Ersatz getestet; die App
+  liefert ffmpeg über die Schnittstelle `IStreamEncoder`.
 - **Prozess-Lebensdauer**: ffmpeg läuft in einem Windows-Job-Objekt mit `KILL_ON_JOB_CLOSE`, damit
   es nie verwaist. Zum Stoppen wird `q` auf stdin geschrieben (daher kein `-nostdin`, wenn stdin
   umgeleitet ist; der Pipeline-Manager entscheidet). Nach 2 s folgt `Kill`. stderr landet
@@ -104,9 +117,12 @@ Der Abschnitt ist optional; fehlt er, gelten die Standardwerte (keine eigene Mig
 src/CctvTray.Core/Streaming/
   DshowDeviceListParser.cs      # Parsen von -list_devices
   CaptureDevice.cs / CaptureDeviceKind.cs
-  StreamQuality.cs              # 480p/720p/1080p → Größe, Bitrate
-  FfmpegArguments.cs            # baut die Argumentliste (Tests!)
+  StreamQualityProfile.cs       # 480p/720p/1080p → Größe, Bitrate (Enum StreamQuality liegt unter Settings/)
+  FfmpegArguments.cs            # baut die Argumentliste (Tests!), FfmpegStreamOptions.cs
   EncoderSelector.cs            # Reihenfolge + Auswahl aus -encoders-Ausgabe
+  StreamSession.cs              # Orchestrierung: Ordner, Server, Encoder, Fallback, Fehler (IStreamEncoder.cs)
+  StreamSessionTransitions.cs   # erlaubte Zustandswechsel
+  LogLineThrottle.cs            # stderr gekürzt und rate-limitiert
   StreamToken.cs                # Erzeugen, Validieren, FixedTimeEquals
   LanAddressSelector.cs         # bevorzugte IPv4
   LanClientFilter.cs            # erlaubte Client-Adressen
@@ -118,7 +134,9 @@ src/CctvTray.Core/Settings/StreamSettings.cs
 src/CctvTray.App/Streaming/
   FfmpegLocator.cs, DeviceCatalog.cs, EncoderProbe.cs
   FfmpegProcess.cs (Job-Objekt, stop via q/Kill)
-  StreamSessionService.cs (Orchestrierung, Ereignisse StateChanged/ViewersChanged)
+  StreamSessionService.cs (App-Anbindung: Settings, Token, Standby, App-Ende, Ereignisse StateChanged/ViewersChanged)
+src/CctvTray.App/Platform/JobObject.cs, DevMode.cs
+tools/verify-stream.ps1
 src/CctvTray.App/Dialogs/StreamWindow.xaml(.cs) + StreamViewModel.cs
 tools/fetch-ffmpeg.ps1
 tests/CctvTray.Core.Tests/Streaming/*Tests.cs
