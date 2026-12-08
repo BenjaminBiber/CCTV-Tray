@@ -58,6 +58,40 @@ public partial class TrayMenu
     public IEnumerable<string> Headers =>
         Items.Cast<object>().Select(item => item is System.Windows.Controls.MenuItem m ? (string)m.Header : "─");
 
+#if DEBUG
+    /// <summary>
+    /// Nur für Screenshots: zeigt „Nach Updates suchen“ deaktiviert und „Autostart mit Windows“ abgehakt,
+    /// um gedimmten Zustand und Häkchen neben einem Icon abzubilden.
+    /// </summary>
+    /// <param name="enabled"><c>true</c> setzt die Vorschau-Zustände, <c>false</c> stellt den echten Zustand wieder her.</param>
+    public void SetStatePreview(bool enabled)
+    {
+        UpdatesItem.IsEnabled = !enabled;
+        AutostartItem.IsChecked = enabled || _isAutostartEnabled();
+    }
+
+    /// <summary>Nur für Screenshots: öffnet „Darstellung“ und darin „Farb-Look“.</summary>
+    public void OpenAppearanceSubmenus()
+    {
+        AppearanceItem.IsSubmenuOpen = true;
+        AppearanceItem.UpdateLayout();
+        LookItem.IsSubmenuOpen = true;
+    }
+
+    /// <summary>Nur für Screenshots: Inhalte der offenen Untermenü-Popups.</summary>
+    /// <returns>Name und Inhalt je Untermenü.</returns>
+    public IEnumerable<(string Name, FrameworkElement Panel)> SubmenuPanels()
+    {
+        foreach (var (name, item) in new[] { ("darstellung", AppearanceItem), ("farblook", LookItem) })
+        {
+            if (item.Template.FindName("PART_Popup", item) is System.Windows.Controls.Primitives.Popup { Child: FrameworkElement panel })
+            {
+                yield return (name, panel);
+            }
+        }
+    }
+#endif
+
     private void OnOpened(object sender, RoutedEventArgs e)
     {
         AutostartItem.IsChecked = _isAutostartEnabled();
