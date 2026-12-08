@@ -1,0 +1,397 @@
+using System.Diagnostics;
+using System.IO;
+using CctvTray.App.Platform;
+using CctvTray.Core.Motion;
+using CctvTray.Core.Playback;
+using Microsoft.Extensions.Logging;
+
+namespace CctvTray.App.Motion;
+
+/// <summary>
+/// Analyse-Pipeline einer Kamera: <see cref="HlsSegmentFetcher"/> → <see cref="MotionDecoderProcess"/> →
+/// <see cref="MotionDetector"/>; bei Beginn einer Bewegung Ereignisbild und Eintrag im <see cref="MotionEventStore"/>.
+/// Fehler (Offline-Kamera, abgestürzter Dekoder) führen nach <see cref="MotionBackoff"/> zum Neustart und erzeugen
+/// kein Ereignis; Ausnahmen verlassen die Pipeline nie (FR-211).
+/// </summary>
+public sealed class MotionPipeline : IAsyncDisposable
+{
+    /// <summary>Ab dieser Laufzeit gilt ein Lauf als stabil und der Backoff beginnt von vorn.</summary>
+    public static readonly TimeSpan StableRun = TimeSpan.FromSeconds(60);
+
+    private readonly MotionTarget _target;
+    private readonly string _ffmpegPath;
+    private readonly StreamProxy _proxy;
+    private readonly JobObject _job;
+    private readonly MotionFrameGrabber _grabber;
+    private readonly MotionEventStore _store;
+    private readonly TimeProvider _time;
+    private readonly ILogger _logger;
+    private readonly ILogger _decoderLogger;
+    private readonly Func<Guid, string?> _nameOf;
+    private readonly Action<MotionChangedEventArgs> _changed;
+    private readonly Action<MotionEvent> _stored;
+    private readonly SegmentTimeline _timeline = new();
+    private readonly MotionEventTracker _tracker;
+    private readonly MotionDetector _detector;
+    private readonly CancellationTokenSource _cts = new();
+    private Task _run = Task.CompletedTask;
+    private long? _lastSequence;
+    private volatile bool _stoppingDecoder;
+    private volatile bool _decoderCrashed;
+
+    /// <summary>Erzeugt die Pipeline; sie läuft erst nach <see cref="Start"/>.</summary>
+    /// <param name="target">Kamera und Erkennungswerte.</param>
+    /// <param name="ffmpegPath">Pfad zu <c>ffmpeg.exe</c>.</param>
+    /// <param name="proxy">Proxy der Wiedergabe.</param>
+    /// <param name="job">Job-Objekt für ffmpeg.</param>
+    /// <param name="grabber">Ereignisbilder.</param>
+    /// <param name="store">Ereignisspeicher.</param>
+    /// <param name="time">Zeitquelle.</param>
+    /// <param name="loggers">Logger-Fabrik.</param>
+    /// <param name="nameOf">Aktueller Kameraname zur ID.</param>
+    /// <param name="changed">Meldet Beginn und Ende einer Bewegung.</param>
+    /// <param name="stored">Meldet einen neuen oder abgeschlossenen Eintrag im Speicher.</param>
+    public MotionPipeline(
+        MotionTarget target,
+        string ffmpegPath,
+        StreamProxy proxy,
+        JobObject job,
+        MotionFrameGrabber grabber,
+        MotionEventStore store,
+        TimeProvider time,
+        ILoggerFactory loggers,
+        Func<Guid, string?> nameOf,
+        Action<MotionChangedEventArgs> changed,
+        Action<MotionEvent> stored)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(loggers);
+        _target = target;
+        _ffmpegPath = ffmpegPath;
+        _proxy = proxy;
+        _job = job;
+        _grabber = grabber;
+        _store = store;
+        _time = time;
+        _logger = loggers.CreateLogger<MotionPipeline>();
+        _decoderLogger = loggers.CreateLogger<MotionDecoderProcess>();
+        _nameOf = nameOf;
+        _changed = changed;
+        _stored = stored;
+        _tracker = new MotionEventTracker(target.CameraId);
+        _detector = new MotionDetector(target.Sensitivity, new ZoneMask(target.IgnoreZones));
+    }
+
+    /// <summary>Kamera und Erkennungswerte, mit denen die Pipeline läuft.</summary>
+    public MotionTarget Target => _target;
+
+    /// <summary>Startet die Pipeline im Hintergrund.</summary>
+    public void Start()
+    {
+        LogStarting(_logger, _target.Name, _detector.Profile.PixelThreshold, _detector.Profile.MinAreaFraction, _target.IgnoreZones.Count);
+        _run = Task.Run(() => RunAsync(_cts.Token));
+    }
+
+    /// <summary>Stoppt die Pipeline samt Dekoder und schließt ein offenes Ereignis.</summary>
+    /// <returns>Abschluss.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        var watch = Stopwatch.StartNew();
+        await _cts.CancelAsync().ConfigureAwait(false);
+        await _run.ConfigureAwait(false);
+        _cts.Dispose();
+        LogStopped(_logger, _target.Name, watch.ElapsedMilliseconds);
+    }
+
+    private async Task RunAsync(CancellationToken cancellationToken)
+    {
+        using var lease = _proxy.Whitelist.AllowTemporarily(_target.StreamUrl);
+        _grabber.Register(_target.CameraId, () => _timeline.Latest);
+        var backoff = new MotionBackoff();
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                var started = _time.GetTimestamp();
+                string reason;
+                try
+                {
+                    reason = await RunOnceAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    reason = ex.GetType().Name;
+                    LogFailed(_logger, ex, _target.Name);
+                }
+
+                await EndOpenEventAsync().ConfigureAwait(false);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    break;
+                }
+
+                if (_time.GetElapsedTime(started) >= StableRun)
+                {
+                    backoff.Reset();
+                }
+
+                var delay = backoff.Next();
+                LogInterrupted(_logger, _target.Name, reason, delay.TotalSeconds);
+                try
+                {
+                    await Task.Delay(delay, _time, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            _grabber.Unregister(_target.CameraId);
+            await EndOpenEventAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task<string> RunOnceAsync(CancellationToken stopToken)
+    {
+        // Ein Dekoder, der von selbst endet (Absturz, abgeschossen), bricht den Lauf auch ohne laufenden Schreibvorgang ab.
+        using var run = CancellationTokenSource.CreateLinkedTokenSource(stopToken);
+        var cancellationToken = run.Token;
+        var fetcher = new HlsSegmentFetcher(_proxy, _time);
+        MotionDecoderProcess? decoder = null;
+        Task reader = Task.CompletedTask;
+        string? lastError = null;
+        _decoderCrashed = false;
+        try
+        {
+            await foreach (var result in fetcher.ReadAsync(_target.StreamUrl, _lastSequence, cancellationToken).ConfigureAwait(false))
+            {
+                if (result.Segment is not { } segment)
+                {
+                    lastError = result.Error;
+                    LogSegmentError(_logger, _target.Name, result.Error ?? "?");
+                    continue;
+                }
+
+                var arrived = _time.GetUtcNow();
+                LogSegment(_logger, _target.Name, segment.Sequence, segment.Bytes.Length);
+                if (decoder is not null && (segment.Discontinuity || decoder.Exited.IsCompleted))
+                {
+                    if (!segment.Discontinuity)
+                    {
+                        return "Dekoder beendet";
+                    }
+
+                    LogDiscontinuity(_logger, _target.Name, segment.Sequence);
+                    await StopDecoderAsync(decoder, reader).ConfigureAwait(false);
+                    decoder = null;
+                }
+
+                if (decoder is null)
+                {
+                    _timeline.Reset();
+                    _detector.Reset();
+                    _stoppingDecoder = false;
+                    decoder = MotionDecoderProcess.Start(_ffmpegPath, _job, _decoderLogger, _time, _target.Name);
+                    var current = decoder;
+                    reader = Task.Run(() => ReadFramesAsync(current, run), CancellationToken.None);
+                }
+
+                _timeline.Add(segment, arrived);
+                if (!await decoder.WriteAsync(segment.Bytes, cancellationToken).ConfigureAwait(false))
+                {
+                    break;
+                }
+
+                _lastSequence = segment.Sequence;
+            }
+
+            return _decoderCrashed ? "Dekoder beendet"
+                : stopToken.IsCancellationRequested ? "gestoppt"
+                : $"Playlist nicht verfügbar ({lastError ?? "Ende"})";
+        }
+        finally
+        {
+            if (decoder is not null)
+            {
+                await StopDecoderAsync(decoder, reader).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task StopDecoderAsync(MotionDecoderProcess decoder, Task reader)
+    {
+        _stoppingDecoder = true;
+        await decoder.DisposeAsync().ConfigureAwait(false);
+        try
+        {
+            await reader.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Abbruch während einer Bildaufnahme.
+        }
+        catch (Exception ex)
+        {
+            LogFailed(_logger, ex, _target.Name);
+        }
+
+        // Der Detektor beginnt mit dem nächsten Dekoder neu; eine laufende Bewegung endet hier.
+        await EndOpenEventAsync().ConfigureAwait(false);
+    }
+
+    private async Task ReadFramesAsync(MotionDecoderProcess decoder, CancellationTokenSource run)
+    {
+        try
+        {
+            await AnalyzeFramesAsync(decoder, run.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (!_stoppingDecoder && !run.IsCancellationRequested)
+            {
+                _decoderCrashed = true;
+                LogDecoderLost(_logger, _target.Name, decoder.ProcessId);
+                await run.CancelAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task AnalyzeFramesAsync(MotionDecoderProcess decoder, CancellationToken cancellationToken)
+    {
+        long index = 0;
+        await foreach (var frame in decoder.ReadFramesAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var streamTime = index++ * MotionFfmpegArguments.FrameInterval;
+            var result = _detector.Process(frame.Span, streamTime);
+            if (result.Active)
+            {
+                _tracker.Observe(result.Fraction);
+            }
+
+            if (result.Transition == MotionTransition.MotionStarted)
+            {
+                await OnStartedAsync(streamTime, result, cancellationToken).ConfigureAwait(false);
+            }
+            else if (result.Transition == MotionTransition.MotionEnded)
+            {
+                await EndOpenEventAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task OnStartedAsync(TimeSpan streamTime, MotionFrameResult result, CancellationToken cancellationToken)
+    {
+        var now = _time.GetUtcNow();
+        var position = _timeline.Locate(streamTime);
+        var start = position is null || position.EstimatedUtc > now ? now : position.EstimatedUtc;
+        var name = _nameOf(_target.CameraId) ?? _target.Name;
+        var started = _tracker.Start(name, start, result.Fraction);
+
+        var grabbed = position is not null && await _grabber.GrabAsync(
+            _ffmpegPath,
+            position.Segment.Bytes,
+            position.Offset,
+            _store.GetFullPath(started.ImageFile!),
+            _store.GetFullPath(started.ThumbFile!),
+            cancellationToken).ConfigureAwait(false);
+        if (!grabbed)
+        {
+            _tracker.DropImages();
+        }
+
+        var motionEvent = _tracker.Current!;
+        try
+        {
+            await _store.AppendStartAsync(motionEvent, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogStoreFailed(_logger, ex, _target.Name);
+        }
+
+        var latency = position is null ? -1 : (_time.GetUtcNow() - position.ArrivedUtc).TotalMilliseconds;
+        LogMotionStarted(
+            _logger, name, motionEvent.Id, position?.Segment.Sequence ?? -1, position?.Offset.TotalSeconds ?? 0,
+            result.Fraction, latency, motionEvent.ImageFile ?? "–");
+        Raise(new MotionChangedEventArgs(_target.CameraId, true, result.Fraction, result.Box));
+        _stored(motionEvent);
+    }
+
+    private async Task EndOpenEventAsync()
+    {
+        var ended = _tracker.End(_time.GetUtcNow());
+        if (ended is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _store.AppendEndAsync(ended).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogStoreFailed(_logger, ex, _target.Name);
+        }
+
+        LogMotionEnded(_logger, ended.CameraName, ended.Id, (ended.EndUtc!.Value - ended.StartUtc).TotalSeconds, ended.Peak);
+        Raise(new MotionChangedEventArgs(_target.CameraId, false, 0, null));
+        _stored(ended);
+    }
+
+    private void Raise(MotionChangedEventArgs args)
+    {
+        try
+        {
+            _changed(args);
+        }
+        catch (Exception ex)
+        {
+            LogFailed(_logger, ex, _target.Name);
+        }
+    }
+
+    // Kein [LoggerMessage]: Der Generator läuft im WPF-Hilfsprojekt (*_wpftmp.csproj) ab SDK 10.0.4xx doppelt (CS0757/CS0102).
+    private static void LogStarting(ILogger logger, string camera, double threshold, double area, int zones) =>
+        logger.LogInformation("Bewegung {Camera}: Pipeline startet (Δ ≥ {Threshold:0.#}, Fläche ≥ {Area:P1}, {Zones} Zonen)", camera, threshold, area, zones);
+
+    private static void LogStopped(ILogger logger, string camera, long milliseconds) =>
+        logger.LogInformation("Bewegung {Camera}: Pipeline gestoppt nach {Milliseconds} ms", camera, milliseconds);
+
+    private static void LogSegment(ILogger logger, string camera, long sequence, int bytes) =>
+        logger.LogDebug("Bewegung {Camera}: Segment {Sequence} eingetroffen ({Bytes} B)", camera, sequence, bytes);
+
+    private static void LogSegmentError(ILogger logger, string camera, string error) =>
+        logger.LogDebug("Bewegung {Camera}: Abruf fehlgeschlagen ({Error})", camera, error);
+
+    private static void LogDiscontinuity(ILogger logger, string camera, long sequence) =>
+        logger.LogInformation("Bewegung {Camera}: Diskontinuität vor Segment {Sequence}, Dekoder startet neu", camera, sequence);
+
+    private static void LogDecoderLost(ILogger logger, string camera, int processId) =>
+        logger.LogWarning("Bewegung {Camera}: Dekoder (PID {ProcessId}) unerwartet beendet", camera, processId);
+
+    private static void LogInterrupted(ILogger logger, string camera, string reason, double seconds) =>
+        logger.LogWarning("Bewegung {Camera}: Pipeline unterbrochen ({Reason}), Neustart in {Seconds} s", camera, reason, seconds);
+
+    private static void LogFailed(ILogger logger, Exception exception, string camera) =>
+        logger.LogError(exception, "Bewegung {Camera}: Fehler in der Pipeline", camera);
+
+    private static void LogStoreFailed(ILogger logger, Exception exception, string camera) =>
+        logger.LogError(exception, "Bewegung {Camera}: Ereignis konnte nicht gespeichert werden", camera);
+
+    private static void LogMotionStarted(
+        ILogger logger, string camera, Guid id, long sequence, double offset, double fraction, double latency, string image) =>
+        logger.LogInformation(
+            "Bewegung {Camera}: Beginn {EventId} (Segment {Sequence} +{Offset:0.0} s, Fläche {Fraction:P1}, {Latency:0} ms seit Segment-Eintreffen, Bild {Image})",
+            camera, id.ToString(), sequence, offset, fraction, latency, image);
+
+    private static void LogMotionEnded(ILogger logger, string camera, Guid id, double seconds, double peak) =>
+        logger.LogInformation("Bewegung {Camera}: Ende {EventId} nach {Seconds:0.0} s (Spitze {Peak:P1})", camera, id.ToString(), seconds, peak);
+}

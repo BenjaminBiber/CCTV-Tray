@@ -34,13 +34,23 @@ geladen. Das gilt nur, wenn die WebView dieselbe Variante spielt; sonst lädt si
 - **Dekodierung**: ein langlaufender ffmpeg-Prozess pro Kamera, im vorhandenen `JobObject`, Start/Stopp wie `FfmpegProcess`:
 
   ```text
-  ffmpeg -hide_banner -loglevel error -nostats -hwaccel auto -f mpegts -i pipe:0 -an
+  ffmpeg -hide_banner -loglevel error -nostats -hwaccel auto -thread_type slice
+         -probesize 100000 -analyzeduration 500000 -f mpegts -i pipe:0 -an
          -vf fps=2,scale=160:90:flags=area,format=gray -f rawvideo pipe:1
   ```
 
   - Der Fetcher schreibt die Segmente nacheinander nach stdin; jedes 14 400-Byte-Paket auf stdout ist ein Frame.
+  - `-thread_type slice` und das kurze Proben sind nötig: Mit Frame-Threading (Standard, ein Thread je Kern) hält
+    der Dekoder so viele Frames zurück, wie ein Segment hat, und das Proben wartet beim Start auf ein weiteres
+    Segment. Ohne die Optionen lag die Verzögerung vom Segment-Eintreffen bis zum Ereignis bei 2–2,5 s, mit ihnen
+    kommen die Frames eines Segments wenige Millisekunden nach dem Schreiben.
   - Bei `Discontinuity` oder Stream-Neustart wird ffmpeg neu gestartet und der Detektor zurückgesetzt.
-  - Ohne ffmpeg (Debug-Build ohne `fetch-ffmpeg`) bleibt die Erkennung aus, mit einer einmaligen Meldung im Kameradialog.
+  - Nach einem Fehler startet die Pipeline mit Backoff (1 s, verdoppelt bis 30 s) neu und setzt nach dem zuletzt
+    verarbeiteten Segment fort, damit das Playlist-Fenster nicht erneut analysiert wird. Ein Dekoder, der von
+    selbst endet, bricht den Lauf sofort ab.
+  - Überwacht werden Kameras mit `enabled` und `motion.enabled`, solange der globale Schalter `motion.enabled` an ist.
+  - Ohne ffmpeg (Debug-Build ohne `fetch-ffmpeg`) bleibt die Erkennung aus, mit einer einmaligen Meldung im Log;
+    `MotionMonitorService.IsUnavailable` steht für die Meldung im Kameradialog bereit.
 - **MotionDetector** (Core, rein, deterministisch):
   - Eingabe: Grau-Frames 160×90.
   - 3×3-Box-Blur, dann Differenz gegen ein laufendes Hintergrundmodell (exponentieller Mittelwert, α = 0,05; in Bewegungsphasen langsamer, α = 0,01).

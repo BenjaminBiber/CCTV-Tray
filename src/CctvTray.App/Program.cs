@@ -1,6 +1,7 @@
 using System.IO;
 using CctvTray.App.Discovery;
 using CctvTray.App.Flyout;
+using CctvTray.App.Motion;
 using CctvTray.App.Platform;
 using CctvTray.App.Snapshots;
 using CctvTray.App.Streaming;
@@ -93,6 +94,9 @@ public static class Program
             builder.Services.AddSingleton<EncoderProbe>();
             builder.Services.AddSingleton<StreamSessionService>();
             builder.Services.AddHostedService(sp => sp.GetRequiredService<StreamSessionService>());
+            builder.Services.AddSingleton<MotionFrameGrabber>();
+            builder.Services.AddSingleton<MotionMonitorService>();
+            builder.Services.AddHostedService(sp => sp.GetRequiredService<MotionMonitorService>());
 #if DEBUG
             builder.Services.AddTransient<DevListDevices>();
             builder.Services.AddTransient<DevDiscover>();
