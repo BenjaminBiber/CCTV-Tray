@@ -11,6 +11,9 @@
     <MenuItem x:Name="CamerasItem" Header="Kameras verwalten…" Click="OnCameras">
         <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xEA75;" /></MenuItem.Icon>
     </MenuItem>
+    <MenuItem x:Name="StreamItem" Header="Meine Kamera streamen…" Click="OnStream">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE307;" /></MenuItem.Icon>
+    </MenuItem>
     <MenuItem x:Name="AppearanceItem" Header="Darstellung">
         <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE40A;" /></MenuItem.Icon>
         <MenuItem x:Name="LookItem" Header="Farb-Look">
