@@ -154,8 +154,8 @@ description: "Task list for CCTV Tray – Retro-Überwachungsmonitor für HLS-We
 - [x] T058 [US7] Build the full context menu per contracts/ui-contract.md › Kontextmenü (ohne Untermenü „Darstellung“, das kommt in US8) in `src/CctvTray.App/Tray/TrayMenu.xaml` and `src/CctvTray.App/Tray/TrayMenu.xaml.cs`: Monitor öffnen, Kameras verwalten… (Platzhalter bis US3), Einstellungen…, Autostart (Häkchen), Konfiguration öffnen (Standard-Editor), Konfiguration neu laden (Fehler → Benachrichtigung, Config an WebView senden), Nach Updates suchen, Über, Beenden
 - [x] T059 [P] [US7] Create `AboutWindow` (Version, Lizenzen hls.js Apache-2.0 und VT323 OFL, Link zum Repo) in `src/CctvTray.App/Dialogs/AboutWindow.xaml` and `src/CctvTray.App/Dialogs/AboutWindow.xaml.cs`
 - [x] T060 [US7] Create `SettingsWindow` + `SettingsViewModel` (CommunityToolkit.Mvvm) editing data-model.md › PlaybackSettings.graceSeconds, PlaybackSettings.retrySeconds, PlaybackSettings.stallSeconds, PlaybackSettings.sequencerSeconds, AppSettings.hotkey (Eingabefeld, das die gedrückte Kombination aufnimmt), AppSettings.snapshotFolder (Ordnerauswahl); Validierung über `SettingsValidator`; Speichern → Config an WebView + Hotkey neu registrieren; auch über `settings.open` aus der WebView in `src/CctvTray.App/Dialogs/SettingsWindow.xaml`, `src/CctvTray.App/Dialogs/SettingsWindow.xaml.cs`, `src/CctvTray.App/Dialogs/SettingsViewModel.cs`
-- [ ] T061 [US7] Implement `UpdateService` per research.md › R12 in `src/CctvTray.App/Updates/UpdateService.cs`: `UpdateManager` + `GithubSource` (Repo-URL aus MSBuild-Property `UpdateRepoUrl` in `src/CctvTray.App/CctvTray.App.csproj`, Platzhalter bis zur Repo-Anlage), automatische Prüfung beim Start nur wenn data-model.md › AppSettings.lastUpdateCheckUtc älter als 24 h, manuelle Prüfung, Download im Hintergrund, Benachrichtigung „Neu starten und aktualisieren“ → `ApplyUpdatesAndRestart`; ohne Installation (Dev) und offline still (nur Log), manuell mit Meldung
-- [ ] T062 [P] [US7] Create release workflow `.github/workflows/release.yml` (Push auf `main` mit neuer `<Version>` ohne vorhandenes Tag, plus `workflow_dispatch`: `dotnet publish src/CctvTray.App -c Release -r win-x64 --self-contained -o publish`; `vpk download github`; `vpk pack --packId CCTVTray --packTitle "CCTV Tray" --packVersion ${tag} --mainExe CCTVTray.exe --framework webview2 --icon src/CctvTray.App/Assets/app.ico`; `vpk upload github --publish --tag v${version}`)
+- [x] T061 [US7] Implement `UpdateService` per research.md › R12 in `src/CctvTray.App/Updates/UpdateService.cs`: `UpdateManager` + `GithubSource` (Repo-URL aus MSBuild-Property `UpdateRepoUrl` in `src/CctvTray.App/CctvTray.App.csproj`, Platzhalter bis zur Repo-Anlage), automatische Prüfung beim Start nur wenn data-model.md › AppSettings.lastUpdateCheckUtc älter als 24 h, manuelle Prüfung, Download im Hintergrund, Benachrichtigung „Neu starten und aktualisieren“ → `ApplyUpdatesAndRestart`; ohne Installation (Dev) und offline still (nur Log), manuell mit Meldung
+- [x] T062 [P] [US7] Create release workflow `.github/workflows/release.yml` (Push auf `main` mit neuer `<Version>` ohne vorhandenes Tag, plus `workflow_dispatch`: `dotnet publish src/CctvTray.App -c Release -r win-x64 --self-contained -o publish`; `vpk download github`; `vpk pack --packId CCTVTray --packTitle "CCTV Tray" --packVersion ${tag} --mainExe CCTVTray.exe --framework webview2 --icon src/CctvTray.App/Assets/app.ico`; `vpk upload github --publish --tag v${version}`)
 - [x] T063 [US7] Show tray tooltip `CCTV Tray – n Kameras (m live)` from `tile.state` messages in `src/CctvTray.App/Tray/TrayIconService.cs`
 
 **Checkpoint**: quickstart.md V15, V16, V18 bestehen; V19 nach dem ersten Release (T081).
@@ -193,7 +193,7 @@ description: "Task list for CCTV Tray – Retro-Überwachungsmonitor für HLS-We
 
 **Independent Test**: quickstart.md V14.
 
-- [ ] T073 [US8] Add submenu „Darstellung“ (Radio-Gruppe data-model.md › AppearanceSettings.colorLook; Häkchen AppearanceSettings.osd, AppearanceSettings.scanlines, AppearanceSettings.curvature, AppearanceSettings.flicker, AppearanceSettings.switchGlitch) in `src/CctvTray.App/Tray/TrayMenu.xaml`; Speichern über `SettingsStore` und sofortige `config`-Nachricht; `main.js` wendet die `<body>`-Klassen aus T037 ohne Neuladen an in `src/CctvTray.App/Web/wwwroot/js/main.js`
+- [x] T073 [US8] Add submenu „Darstellung“ (Radio-Gruppe data-model.md › AppearanceSettings.colorLook; Häkchen AppearanceSettings.osd, AppearanceSettings.scanlines, AppearanceSettings.curvature, AppearanceSettings.flicker, AppearanceSettings.switchGlitch) in `src/CctvTray.App/Tray/TrayMenu.xaml`; Speichern über `SettingsStore` und sofortige `config`-Nachricht; `main.js` wendet die `<body>`-Klassen aus T037 ohne Neuladen an in `src/CctvTray.App/Web/wwwroot/js/main.js`
 
 **Checkpoint**: V14 besteht.
 
@@ -205,8 +205,8 @@ description: "Task list for CCTV Tray – Retro-Überwachungsmonitor für HLS-We
 
 **Independent Test**: quickstart.md V8.
 
-- [ ] T074 [P] [US5] `node --test` cases for the sequencer (Intervall nach data-model.md › PlaybackSettings.sequencerSeconds, überspringt `nosignal`, alle offline → bleibt stehen, Stopp bei manueller Wahl/Raster) in `src/CctvTray.App/Web/tests/sequencer.test.mjs`
-- [ ] T075 [US5] Implement sequencer (reiner Kern + Timer-Hülle) in `src/CctvTray.App/Web/wwwroot/js/sequencer.js` and integrate it in `src/CctvTray.App/Web/wwwroot/js/main.js`: Taste `S`, SEQ-Knopf aktivieren, OSD `SEQ`, data-model.md › ViewState.sequencer, Bildstörung beim Wechsel
+- [x] T074 [P] [US5] `node --test` cases for the sequencer (Intervall nach data-model.md › PlaybackSettings.sequencerSeconds, überspringt `nosignal`, alle offline → bleibt stehen, Stopp bei manueller Wahl/Raster) in `src/CctvTray.App/Web/tests/sequencer.test.mjs`
+- [x] T075 [US5] Implement sequencer (reiner Kern + Timer-Hülle) in `src/CctvTray.App/Web/wwwroot/js/sequencer.js` and integrate it in `src/CctvTray.App/Web/wwwroot/js/main.js`: Taste `S`, SEQ-Knopf aktivieren, OSD `SEQ`, data-model.md › ViewState.sequencer, Bildstörung beim Wechsel
 
 **Checkpoint**: V8 besteht.
 
