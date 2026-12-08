@@ -85,9 +85,10 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        var menu = new TrayMenu(() => _autostart.IsEnabled);
+        var menu = new TrayMenu(() => _autostart.IsEnabled, () => _settings.Current.Appearance);
         menu.OpenRequested += (_, _) => _flyout.Show();
         menu.CamerasRequested += (_, _) => OpenConfigFile();
+        menu.AppearanceChanged += (_, appearance) => SaveAppearance(appearance);
         menu.SettingsRequested += (_, _) => OpenSettings();
         menu.AutostartToggled += (_, enabled) => SetAutostart(enabled);
         menu.OpenConfigRequested += (_, _) => OpenConfigFile();
@@ -266,6 +267,22 @@ public partial class App : Application
     }
 
     private void UpdateToolTip() => _tray.SetToolTip(_live.ToolTip(_settings.Current.Cameras.Count));
+
+    private void SaveAppearance(AppearanceSettings appearance)
+    {
+        try
+        {
+            // Save löst Changed aus; das Flyout schickt daraufhin die neue config an die Seite.
+            _settings.Save(_settings.Current with { Appearance = appearance });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(ex, "Darstellung konnte nicht gespeichert werden");
+            _tray.ShowNotification("Darstellung", ex is InvalidOperationException
+                ? ex.Message
+                : "Die Darstellung konnte nicht gespeichert werden.");
+        }
+    }
 
     private void SetAutostart(bool enabled)
     {

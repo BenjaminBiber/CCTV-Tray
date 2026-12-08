@@ -193,7 +193,7 @@ description: "Task list for CCTV Tray – Retro-Überwachungsmonitor für HLS-We
 
 **Independent Test**: quickstart.md V14.
 
-- [ ] T073 [US8] Add submenu „Darstellung“ (Radio-Gruppe data-model.md › AppearanceSettings.colorLook; Häkchen AppearanceSettings.osd, AppearanceSettings.scanlines, AppearanceSettings.curvature, AppearanceSettings.flicker, AppearanceSettings.switchGlitch) in `src/CctvTray.App/Tray/TrayMenu.xaml`; Speichern über `SettingsStore` und sofortige `config`-Nachricht; `main.js` wendet die `<body>`-Klassen aus T037 ohne Neuladen an in `src/CctvTray.App/Web/wwwroot/js/main.js`
+- [x] T073 [US8] Add submenu „Darstellung“ (Radio-Gruppe data-model.md › AppearanceSettings.colorLook; Häkchen AppearanceSettings.osd, AppearanceSettings.scanlines, AppearanceSettings.curvature, AppearanceSettings.flicker, AppearanceSettings.switchGlitch) in `src/CctvTray.App/Tray/TrayMenu.xaml`; Speichern über `SettingsStore` und sofortige `config`-Nachricht; `main.js` wendet die `<body>`-Klassen aus T037 ohne Neuladen an in `src/CctvTray.App/Web/wwwroot/js/main.js`
 
 **Checkpoint**: V14 besteht.
 

@@ -159,7 +159,8 @@ function applyConfig(message) {
   renderGrid();
   send('log', {
     level: 'info',
-    message: `monitor: config ${cameras.length} Kameras (neu ${add.length}, behalten ${keep.length}, entfernt ${remove.length})`,
+    message: `monitor: config ${cameras.length} Kameras (neu ${add.length}, behalten ${keep.length}, entfernt ${remove.length}), `
+      + `Darstellung ${[...document.body.classList].filter((name) => name.startsWith('fx-') || name.startsWith('look-')).join(' ')}`,
   });
 }
 

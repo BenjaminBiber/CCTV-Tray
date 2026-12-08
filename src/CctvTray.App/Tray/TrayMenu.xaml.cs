@@ -1,24 +1,31 @@
 using System.Windows;
+using CctvTray.Core.Settings;
 
 namespace CctvTray.App.Tray;
 
 /// <summary>
-/// Kontextmenü des Tray-Icons in der Reihenfolge aus contracts/ui-contract.md › Kontextmenü
-/// (ohne „Darstellung“). Die Einträge melden sich über Ereignisse; die Verdrahtung macht die App.
+/// Kontextmenü des Tray-Icons in der Reihenfolge aus contracts/ui-contract.md › Kontextmenü.
+/// Die Einträge melden sich über Ereignisse; die Verdrahtung macht die App.
 /// </summary>
 public partial class TrayMenu
 {
     private readonly Func<bool> _isAutostartEnabled;
+    private readonly Func<AppearanceSettings> _getAppearance;
 
     /// <summary>
     /// Erzeugt das Menü.
     /// </summary>
     /// <param name="isAutostartEnabled">Liest den Autostart-Zustand beim Öffnen des Menüs.</param>
-    public TrayMenu(Func<bool> isAutostartEnabled)
+    /// <param name="getAppearance">Liest die aktuelle Darstellung beim Öffnen des Menüs und bei jeder Änderung.</param>
+    public TrayMenu(Func<bool> isAutostartEnabled, Func<AppearanceSettings> getAppearance)
     {
         _isAutostartEnabled = isAutostartEnabled;
+        _getAppearance = getAppearance;
         InitializeComponent();
     }
+
+    /// <summary>Farb-Look oder ein Effekt umgeschaltet; Argument ist die neue Darstellung.</summary>
+    public event EventHandler<AppearanceSettings>? AppearanceChanged;
 
     /// <summary>„Monitor öffnen“.</summary>
     public event EventHandler? OpenRequested;
@@ -48,7 +55,46 @@ public partial class TrayMenu
     public IEnumerable<string> Headers =>
         Items.Cast<object>().Select(item => item is System.Windows.Controls.MenuItem m ? (string)m.Header : "─");
 
-    private void OnOpened(object sender, RoutedEventArgs e) => AutostartItem.IsChecked = _isAutostartEnabled();
+    private void OnOpened(object sender, RoutedEventArgs e)
+    {
+        AutostartItem.IsChecked = _isAutostartEnabled();
+        ShowAppearance(_getAppearance());
+    }
+
+    private void ShowAppearance(AppearanceSettings appearance)
+    {
+        // WPF kennt keine Radio-MenuItems: genau ein Look-Eintrag trägt das Häkchen.
+        LookOriginalItem.IsChecked = appearance.ColorLook == ColorLook.Original;
+        LookBlackWhiteItem.IsChecked = appearance.ColorLook == ColorLook.BlackWhite;
+        LookPhosphorGreenItem.IsChecked = appearance.ColorLook == ColorLook.PhosphorGreen;
+        OsdItem.IsChecked = appearance.Osd;
+        ScanlinesItem.IsChecked = appearance.Scanlines;
+        CurvatureItem.IsChecked = appearance.Curvature;
+        FlickerItem.IsChecked = appearance.Flicker;
+        SwitchGlitchItem.IsChecked = appearance.SwitchGlitch;
+    }
+
+    private void OnLook(object sender, RoutedEventArgs e)
+    {
+        var look = Enum.Parse<ColorLook>((string)((System.Windows.Controls.MenuItem)sender).Tag);
+        PublishAppearance(_getAppearance() with { ColorLook = look });
+    }
+
+    private void OnEffect(object sender, RoutedEventArgs e) =>
+        PublishAppearance(_getAppearance() with
+        {
+            Osd = OsdItem.IsChecked,
+            Scanlines = ScanlinesItem.IsChecked,
+            Curvature = CurvatureItem.IsChecked,
+            Flicker = FlickerItem.IsChecked,
+            SwitchGlitch = SwitchGlitchItem.IsChecked,
+        });
+
+    private void PublishAppearance(AppearanceSettings appearance)
+    {
+        ShowAppearance(appearance);
+        AppearanceChanged?.Invoke(this, appearance);
+    }
 
     private void OnOpen(object sender, RoutedEventArgs e) => OpenRequested?.Invoke(this, EventArgs.Empty);
 
