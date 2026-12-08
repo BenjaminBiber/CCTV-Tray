@@ -1,0 +1,7 @@
+.claude/settings.local.json
+graphify-out/
+bin/
+obj/
+*.user
+.vs/
+.idea/

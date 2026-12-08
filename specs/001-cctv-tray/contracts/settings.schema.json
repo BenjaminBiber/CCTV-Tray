@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cctv-tray.local/schemas/settings.v1.json",
+  "title": "CCTV Tray settings (schemaVersion 1)",
+  "description": "Datei: %AppData%\\CCTV Tray\\settings.json. Von Hand editierbar. Siehe data-model.md.",
+  "type": "object",
+  "required": ["schemaVersion"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "cameras": {
+      "type": "array",
+      "maxItems": 32,
+      "default": [],
+      "items": { "$ref": "#/$defs/camera" }
+    },
+    "flyout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "widthDip": { "type": "number", "minimum": 320, "default": 640 }
+      },
+      "default": {}
+    },
+    "appearance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "colorLook": { "enum": ["original", "blackWhite", "phosphorGreen"], "default": "original" },
+        "osd": { "type": "boolean", "default": true },
+        "scanlines": { "type": "boolean", "default": true },
+        "curvature": { "type": "boolean", "default": true },
+        "flicker": { "type": "boolean", "default": true },
+        "switchGlitch": { "type": "boolean", "default": true }
+      },
+      "default": {}
+    },
+    "playback": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "graceSeconds": { "type": "integer", "minimum": 0, "maximum": 600, "default": 60 },
+        "retrySeconds": { "type": "integer", "minimum": 5, "maximum": 300, "default": 30 },
+        "stallSeconds": { "type": "integer", "minimum": 5, "maximum": 60, "default": 10 },
+        "sequencerSeconds": { "type": "integer", "minimum": 3, "maximum": 120, "default": 10 }
+      },
+      "default": {}
+    },
+    "hotkey": {
+      "type": "string",
+      "description": "z. B. \"Ctrl+Alt+K\"; leerer String = kein Hotkey",
+      "pattern": "^$|^((Ctrl|Alt|Shift|Win)\\+){1,4}([A-Z0-9]|F([1-9]|1[0-2]))$",
+      "default": "Ctrl+Alt+K"
+    },
+    "snapshotFolder": {
+      "type": ["string", "null"],
+      "description": "null = Bilder\\CCTV Tray",
+      "default": null
+    },
+    "lastUpdateCheckUtc": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "default": null
+    }
+  },
+  "$defs": {
+    "camera": {
+      "type": "object",
+      "required": ["id", "name", "streamUrl"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "streamUrl": { "type": "string", "format": "uri", "pattern": "^https?://" },
+        "enabled": { "type": "boolean", "default": true },
+        "sourcePageUrl": { "type": ["string", "null"], "format": "uri", "default": null }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schemaVersion": 1,
+      "cameras": [
+        {
+          "id": "6f1d2a3e-0c51-4b0e-9a8e-1f2b3c4d5e01",
+          "name": "Ziegen",
+          "streamUrl": "https://hofkamera.weidezaun.net/hls/cam1/index.m3u8",
+          "enabled": true,
+          "sourcePageUrl": "https://hofkamera.weidezaun.net/"
+        },
+        {
+          "id": "6f1d2a3e-0c51-4b0e-9a8e-1f2b3c4d5e02",
+          "name": "Pferde",
+          "streamUrl": "https://hofkamera.weidezaun.net/hls/cam2/index.m3u8"
+        }
+      ],
+      "flyout": { "widthDip": 640 },
+      "appearance": { "colorLook": "original" },
+      "hotkey": "Ctrl+Alt+K"
+    }
+  ]
+}
