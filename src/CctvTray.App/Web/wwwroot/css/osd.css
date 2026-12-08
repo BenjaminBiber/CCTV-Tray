@@ -8,6 +8,7 @@
 
 .osd,
 .tile-overlay,
+.tile-notice,
 .cell-empty,
 .empty-title {
   font-family: "VT323", monospace;
@@ -106,4 +107,40 @@ body:not(.fx-osd) .osd {
 
 .empty-title {
   font-size: 48px;
+}
+
+/* Snapshot: Blitz und Meldung; bleiben auch ohne fx-osd sichtbar. */
+.tile-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tile-flash.on {
+  animation: tile-flash 250ms ease-out;
+}
+
+@keyframes tile-flash {
+  0% { opacity: 0.8; }
+  100% { opacity: 0; }
+}
+
+.tile-notice {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0.2em 0.6em;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: clamp(11px, 7.5cqh, 42px);
+  color: #fff;
+  white-space: nowrap;
+  pointer-events: none;
+  display: none;
+}
+
+.tile.notice-on .tile-notice {
+  display: block;
 }
