@@ -49,8 +49,8 @@
                     AutomationProperties.AutomationId="MoveUpButton" />
             <Button Content="Ab" Command="{Binding MoveDownCommand}" Style="{StaticResource SideButton}"
                     AutomationProperties.AutomationId="MoveDownButton" />
-            <Button Content="Von Webseite erkennen…" IsEnabled="False" Style="{StaticResource SideButton}"
-                    ToolTipService.ShowOnDisabled="True" ToolTip="Die Erkennung aus einer Webseite folgt in einer späteren Version."
+            <Button Content="Von Webseite erkennen…" Click="OnDiscover" Style="{StaticResource SideButton}"
+                    ToolTip="Streams einer Webcam-Seite automatisch finden"
                     AutomationProperties.AutomationId="DiscoverButton" />
         </StackPanel>
         <ListView x:Name="List" ItemsSource="{Binding Rows}" SelectedIndex="{Binding SelectedIndex}"

@@ -71,6 +71,7 @@ public sealed class StreamDiscoveryService
         _logger.LogInformation("Erkennung startet für {Url}", pageUrl);
         progress?.Report("Seite wird geladen …");
 
+        using var cancelLog = cancellationToken.Register(() => _logger.LogInformation("Erkennung: Abbruch angefordert"));
         using var http = CreateHttpClient(pageUrl);
         using var window = CreateHiddenWindow();
         Task<CoreWebView2Controller>? creating = null;
