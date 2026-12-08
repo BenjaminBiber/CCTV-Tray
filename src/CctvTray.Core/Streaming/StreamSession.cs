@@ -102,7 +102,7 @@ public sealed partial class StreamSession : IAsyncDisposable
         {
             if (State != StreamSessionState.Stopped)
             {
-                LogIgnored(_logger, "Start", State);
+                LogIgnored(_logger, "Start", State.ToString());
                 return false;
             }
 
@@ -192,7 +192,7 @@ public sealed partial class StreamSession : IAsyncDisposable
         {
             if (State is not (StreamSessionState.Starting or StreamSessionState.Live))
             {
-                LogIgnored(_logger, "Stopp (" + reason + ")", State);
+                LogIgnored(_logger, "Stopp (" + reason + ")", State.ToString());
                 return;
             }
 
@@ -369,7 +369,7 @@ public sealed partial class StreamSession : IAsyncDisposable
             _state = next;
         }
 
-        LogTransition(_logger, previous, next, reason ?? "–");
+        LogTransition(_logger, previous.ToString(), next.ToString(), reason ?? "–");
         StateChanged?.Invoke(this, new StreamStateChangedEventArgs(previous, next, reason));
     }
 
@@ -468,7 +468,7 @@ public sealed partial class StreamSession : IAsyncDisposable
     private static string Quote(string arg) => arg.Contains(' ', StringComparison.Ordinal) ? $"\"{arg}\"" : arg;
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Sendung: {Previous} → {Current} ({Reason})")]
-    private static partial void LogTransition(ILogger logger, StreamSessionState previous, StreamSessionState current, string reason);
+    private static partial void LogTransition(ILogger logger, string previous, string current, string reason);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Sendung: starte ffmpeg {Arguments}")]
     private static partial void LogEncoderStart(ILogger logger, string arguments);
@@ -480,7 +480,7 @@ public sealed partial class StreamSession : IAsyncDisposable
     private static partial void LogFailed(ILogger logger, Exception? exception, string message);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Sendung: {Action} ignoriert, Zustand {State}")]
-    private static partial void LogIgnored(ILogger logger, string action, StreamSessionState state);
+    private static partial void LogIgnored(ILogger logger, string action, string state);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Sendung: Arbeitsordner {Directory} konnte nicht gelöscht werden")]
     private static partial void LogDirectoryKept(ILogger logger, string directory);

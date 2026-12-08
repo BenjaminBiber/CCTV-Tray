@@ -34,7 +34,8 @@ public static class FfmpegArguments
         var fps = Number(StreamQualityProfile.FramesPerSecond);
         var size = $"{Number(profile.Width)}x{Number(profile.Height)}";
         var withAudio = !string.IsNullOrEmpty(options.AudioDevice);
-        var args = new List<string> { "-hide_banner", "-loglevel", "warning" };
+        // -nostats: keine Fortschrittszeilen auf stderr, das Log bekommt nur Warnungen und Fehler.
+        var args = new List<string> { "-hide_banner", "-loglevel", "warning", "-nostats" };
 
         if (options.TestSource)
         {
