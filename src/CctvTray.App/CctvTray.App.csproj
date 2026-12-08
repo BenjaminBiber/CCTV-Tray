@@ -9,7 +9,12 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <StartupObject>CctvTray.App.Program</StartupObject>
+    <UpdateRepoUrl>https://github.com/BenjaminBiber/CCTV-Tray</UpdateRepoUrl>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="UpdateRepoUrl" Value="$(UpdateRepoUrl)" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\CctvTray.Core\CctvTray.Core.csproj" />

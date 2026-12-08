@@ -2,6 +2,7 @@ using System.IO;
 using CctvTray.App.Flyout;
 using CctvTray.App.Platform;
 using CctvTray.App.Tray;
+using CctvTray.App.Updates;
 using CctvTray.App.Web;
 using CctvTray.Core.Playback;
 using CctvTray.Core.Settings;
@@ -69,6 +70,7 @@ public static class Program
             builder.Services.AddSingleton(instance);
             builder.Services.AddSingleton<HotkeyService>();
             builder.Services.AddSingleton<AutostartService>();
+            builder.Services.AddSingleton<UpdateService>();
 #if DEBUG
             builder.Services.AddTransient<DevProxyCheck>();
             builder.Services.AddTransient<DevMonitor>();

@@ -4,6 +4,7 @@ using CctvTray.App.Dialogs;
 using CctvTray.App.Flyout;
 using CctvTray.App.Platform;
 using CctvTray.App.Tray;
+using CctvTray.App.Updates;
 using CctvTray.Core.Playback;
 using CctvTray.Core.Settings;
 #if DEBUG
@@ -36,6 +37,7 @@ public partial class App : Application
     private readonly HotkeyService _hotkeys;
     private readonly AutostartService _autostart;
     private readonly SingleInstance _singleInstance;
+    private readonly UpdateService _updates;
     private readonly LiveCounter _live = new();
     private bool _hotkeyRegistered;
     private bool _hotkeyConflictNotified;
@@ -53,6 +55,7 @@ public partial class App : Application
     /// <param name="hotkeys">Globaler Hotkey.</param>
     /// <param name="autostart">Autostart-Eintrag in der Registry.</param>
     /// <param name="singleInstance">Sperre der ersten Instanz, über die weitere Starts <c>show</c> schicken.</param>
+    /// <param name="updates">Velopack-Updates.</param>
     /// <param name="services">Dienste für später erzeugte Fenster und Prüfungen.</param>
     public App(
         ILogger<App> logger,
@@ -63,11 +66,13 @@ public partial class App : Application
         HotkeyService hotkeys,
         AutostartService autostart,
         SingleInstance singleInstance,
+        UpdateService updates,
         IServiceProvider services)
     {
         _hotkeys = hotkeys;
         _autostart = autostart;
         _singleInstance = singleInstance;
+        _updates = updates;
         _logger = logger;
         _tray = tray;
         _flyout = flyout;
@@ -93,6 +98,7 @@ public partial class App : Application
         menu.AutostartToggled += (_, enabled) => SetAutostart(enabled);
         menu.OpenConfigRequested += (_, _) => OpenConfigFile();
         menu.ReloadConfigRequested += (_, _) => ReloadConfig();
+        menu.UpdatesRequested += (_, _) => _ = _updates.CheckAsync(manual: true);
         menu.AboutRequested += (_, _) => OpenAbout();
         menu.ExitRequested += (_, _) => Shutdown(0);
         _logger.LogInformation("Kontextmenü: {Items}", string.Join(" | ", menu.Headers));
@@ -121,6 +127,7 @@ public partial class App : Application
 
         LoadConfig(notifyOnSuccess: false);
         _powerEvents.Start();
+        _ = _updates.CheckOnStartupAsync();
 
         if (e.Args.Contains(ShowArgument))
         {

@@ -23,7 +23,7 @@
     <Separator />
     <MenuItem x:Name="OpenConfigItem" Header="Konfiguration öffnen" Click="OnOpenConfig" />
     <MenuItem x:Name="ReloadConfigItem" Header="Konfiguration neu laden" Click="OnReloadConfig" />
-    <MenuItem x:Name="UpdatesItem" Header="Nach Updates suchen" IsEnabled="False" />
+    <MenuItem x:Name="UpdatesItem" Header="Nach Updates suchen" Click="OnUpdates" />
     <MenuItem x:Name="AboutItem" Header="Über CCTV Tray" Click="OnAbout" />
     <Separator />
     <MenuItem x:Name="ExitItem" Header="Beenden" Click="OnExit" />
