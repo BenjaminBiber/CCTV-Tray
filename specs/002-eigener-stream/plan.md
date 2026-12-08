@@ -13,9 +13,9 @@ Adressen aus dem lokalen Netz, und zählt die Zuschauer. Bedient wird das über 
 
 ## Technical Context
 
-- **Encoder**: `ffmpeg.exe` aus den BtbN-Builds (`win64-lgpl`, aktuelle Release-Linie n7.x).
+- **Encoder**: `ffmpeg.exe` aus den BtbN-Builds (`win64-lgpl-shared`, Release-Linie n9.1).
   Ausgeliefert unter `src/CctvTray.App/Tools/ffmpeg/` (nicht im Git, siehe unten); daneben
-  `LICENSE-ffmpeg.txt` (LGPL-2.1) und `VERSIONS.md` mit URL und SHA-256.
+  `LICENSE-ffmpeg.txt` (LGPL v3, weil BtbN mit `--enable-version3` baut) und `VERSIONS.md` mit URL und SHA-256.
   - Im Repo liegt nur `tools/fetch-ffmpeg.ps1`. Das Skript lädt die gepinnte Version, prüft den
     SHA-256-Wert und entpackt nur `ffmpeg.exe` (bzw. bei einem `-shared`-Build die nötigen DLLs).
     Es nutzt einen gemeinsamen Cache (`%LocalAppData%\CCTVTray-dev\ffmpeg\<sha>`), damit frische Worktrees nicht
@@ -134,7 +134,7 @@ tests/CctvTray.Core.Tests/Streaming/*Tests.cs
 
 ## Lizenz
 
-- ffmpeg (LGPL-2.1) wird als eigenständiges Programm unverändert mitgeliefert.
+- ffmpeg (LGPL v3 durch `--enable-version3`; FFmpeg selbst LGPL-2.1 oder später) wird als eigenständiges Programm unverändert mitgeliefert.
 - `THIRD-PARTY-NOTICES.md` nennt Version, Quelle, Build-Konfiguration (BtbN, `lgpl`) und den Link zum Quellcode.
 - `LICENSE-ffmpeg.txt` liegt neben der exe.
 - Der Installer enthält damit kein GPL-Programm.

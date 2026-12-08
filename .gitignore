@@ -9,4 +9,8 @@ obj/
 publish/
 Releases/
 *.nupkg
+# Gebündeltes ffmpeg: Binärdateien holt tools/fetch-ffmpeg.ps1, nur Doku ist eingecheckt.
+src/CctvTray.App/Tools/ffmpeg/*
+!src/CctvTray.App/Tools/ffmpeg/VERSIONS.md
+!src/CctvTray.App/Tools/ffmpeg/LICENSE-ffmpeg.txt
 artifacts/

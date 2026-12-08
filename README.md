@@ -91,6 +91,20 @@ node --test "src/CctvTray.App/Web/tests/*.test.mjs"
 dotnet run --project src/CctvTray.App -- --show
 ```
 
+### Entwicklung: gebündeltes ffmpeg
+
+Für das Senden der eigenen Webcam bringt die App ein LGPL-ffmpeg mit. Die Binärdateien sind nicht
+eingecheckt; [`tools/fetch-ffmpeg.ps1`](tools/fetch-ffmpeg.ps1) lädt die gepinnte Version (SHA-256 geprüft)
+in einen gemeinsamen Cache unter `%LocalAppData%\CCTVTray-dev\ffmpeg` und kopiert sie nach
+`src/CctvTray.App/Tools/ffmpeg/`. Ein Debug-Build läuft auch ohne; **vor einem Release-Build oder
+`dotnet publish` muss jeder frische Clone bzw. Worktree das Skript einmal ausführen**, sonst bricht der Build mit
+„ffmpeg fehlt – tools/fetch-ffmpeg.ps1 ausführen“ ab.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/fetch-ffmpeg.ps1   # oder: pwsh tools/fetch-ffmpeg.ps1
+dotnet run --project src/CctvTray.App -- --dev-list-devices        # Webcams und Mikrofone ins Log schreiben
+```
+
 Die Screenshots oben erzeugt [`tools/screenshot.ps1`](tools/screenshot.ps1) aus einem Debug-Build – nur mit
 CC-lizenzierten Test-Streams der Blender Foundation und einer absichtlich toten URL.
 

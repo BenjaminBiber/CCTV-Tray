@@ -39,5 +39,13 @@
     <Content Include="Web\wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
     <!-- Prüfseiten unter dev/ nur im Debug-Build ausliefern. -->
     <Content Remove="Web\wwwroot\dev\**" Condition="'$(Configuration)' != 'Debug'" />
+    <!-- Gebündeltes ffmpeg, geholt von tools/fetch-ffmpeg.ps1. -->
+    <Content Include="Tools\ffmpeg\**" Exclude="Tools\ffmpeg\.sha256" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- Release-Build und Publish brauchen ffmpeg; Debug läuft auch ohne. -->
+  <Target Name="RequireBundledFfmpeg" BeforeTargets="BeforeBuild;PrepareForPublish"
+          Condition="'$(Configuration)' == 'Release' And !Exists('$(MSBuildProjectDirectory)\Tools\ffmpeg\ffmpeg.exe')">
+    <Error Text="ffmpeg fehlt – tools/fetch-ffmpeg.ps1 ausführen" />
+  </Target>
 </Project>
