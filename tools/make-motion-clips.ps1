@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     Deterministisch: feste Filter-Graphen ohne Zufall aus der Uhr, Software-Encoder libopenh264 mit festen Werten,
-    bitexact. Jeder Clip liegt in einem eigenen Ordner mit index.m3u8 (VOD) und seg_NNN.ts (2 s je Segment).
+    bitexact. Jeder Clip liegt in einem eigenen Ordner mit index.m3u8 (VOD) und seg_NNN.ts bzw. init.mp4 und
+    seg_NNN.m4s (2 s je Segment).
     Hintergrund ist ein ruhiger Farbverlauf, 1280×720 bei 15 fps.
 
       still-noise   30 s  Standbild mit zeitlichem Rauschen (noise=alls=12:allf=t)
@@ -13,6 +14,7 @@
       small-box     30 s  bewegtes Rechteck, 1 % Bildfläche
       zone-only     30 s  Bewegung nur oben links (Zone x/y/w/h = 0/0/0.35/0.35)
       two-phases    55 s  10 s Ruhe, 5 s Bewegung (3 %), 40 s Ruhe
+      fmp4-box      30 s  wie moving-box, aber fragmentiertes MP4 mit Init-Segment (EXT-X-MAP)
 
     Die Clips werden nicht committet. Ausliefern über die App: --dev-serve-folder artifacts/motion-clips;
     <clip>/live.m3u8 spielt den Clip dann als Live-Stream ab dem ersten Abruf.
@@ -46,6 +48,8 @@ $clips = [ordered]@{
     'small-box'   = @{ Seconds = 30; Box = '96x96'; X = '100+450*(1+sin(t*1.7))'; Y = '200+180*(1+cos(t*1.1))' }
     'zone-only'   = @{ Seconds = 30; Box = '96x96'; X = '16+160*(1+sin(t*2))'; Y = '16+60*(1+cos(t*1.5))' }
     'two-phases'  = @{ Seconds = 55; Box = '192x144'; X = '100+400*(1+sin(t*1.3))'; Y = '200+150*(1+cos(t*0.9))'; Enable = 'between(t,10,15)' }
+    # Wie moving-box, aber als fragmentiertes MP4 mit Init-Segment (EXT-X-MAP), wie es viele echte Kameras liefern.
+    'fmp4-box'    = @{ Seconds = 30; Box = '192x144'; X = '100+400*(1+sin(t*1.3))'; Y = '200+150*(1+cos(t*0.9))'; Fmp4 = $true }
 }
 
 New-Item -ItemType Directory -Force $Destination | Out-Null
@@ -67,13 +71,24 @@ foreach ($name in $clips.Keys) {
         '-t', $clip.Seconds,
         '-c:v', 'libopenh264', '-b:v', '2M', '-g', (2 * $fps), '-threads', '1',
         '-fflags', '+bitexact', '-flags:v', '+bitexact', '-map_metadata', '-1',
-        '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod',
-        '-hls_segment_filename', (Join-Path $folder 'seg_%03d.ts'),
-        (Join-Path $folder 'index.m3u8')
+        '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod'
     )
-    & $Ffmpeg @args
-    if ($LASTEXITCODE -ne 0) { throw "ffmpeg für $name fehlgeschlagen (Code $LASTEXITCODE)" }
-    $segments = @(Get-ChildItem $folder -Filter 'seg_*.ts').Count
+    if ($clip.Fmp4) {
+        $args += @('-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4', '-hls_segment_filename', 'seg_%03d.m4s')
+    } else {
+        $args += @('-hls_segment_filename', 'seg_%03d.ts')
+    }
+    $args += 'index.m3u8'
+    # Relative Namen im Clipordner: ffmpeg legt init.mp4 sonst im aktuellen Verzeichnis ab.
+    Push-Location $folder
+    try {
+        & $Ffmpeg @args
+        if ($LASTEXITCODE -ne 0) { throw "ffmpeg für $name fehlgeschlagen (Code $LASTEXITCODE)" }
+    }
+    finally {
+        Pop-Location
+    }
+    $segments = @(Get-ChildItem $folder -Filter 'seg_*').Count
     Write-Host ("{0,-12} {1,3} s  {2,2} Segmente" -f $name, $clip.Seconds, $segments)
 }
 
