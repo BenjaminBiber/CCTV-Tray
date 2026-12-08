@@ -1,8 +1,10 @@
 <!--
 Sync Impact Report
-- Version: (template) → 1.0.0
-- Neu: Prinzipien I–V, Technische Rahmenbedingungen, Entwicklungsablauf, Governance
-- Templates: plan-template.md (Constitution Check nutzt diese Prinzipien) ✅ keine Änderung nötig
+- Version: 1.0.0 → 1.1.0
+- Geändert: Prinzip IV (eigener Stream im LAN als ausdrückliche Ausnahme für einen offenen Port),
+  Technische Rahmenbedingungen (gebündeltes ffmpeg, Kestrel, Material Icons lokal)
+- Anlass: specs/002-eigener-stream
+- Templates: keine Änderung nötig
 - Offene TODOs: keine
 -->
 
@@ -30,8 +32,11 @@ automatisch erneut versucht. Alle unbehandelten Ausnahmen werden geloggt, die Ap
 Es gibt keine Telemetrie und kein Konto. Konfiguration, Logs und Snapshots bleiben lokal
 (`%AppData%\CCTV Tray`, `Bilder\CCTV Tray`). Netzwerkzugriffe gehen nur zu den Kamera-URLs,
 die der Nutzer selbst eingetragen hat, zu den Seiten, die er für die Erkennung angibt, und zur
-Update-Quelle. Eingebundene Web-Bibliotheken (z. B. hls.js) werden mit der App ausgeliefert und
-nicht zur Laufzeit von einem CDN geladen.
+Update-Quelle. Eingebundene Web-Bibliotheken, Schriften und Icons (z. B. hls.js, VT323,
+Material Icons) werden mit der App ausgeliefert und nicht zur Laufzeit von einem CDN geladen.
+Die App öffnet keinen Netzwerk-Port, mit einer Ausnahme: Solange der Nutzer seine Webcam
+ausdrücklich streamt, liefert sie den Stream per HTTP aus, nur an Adressen aus dem lokalen Netz und
+nur mit geheimem Token im Pfad. Der Sendezustand ist im Tray-Icon immer sichtbar.
 
 ### V. Einfachheit
 Es wird nur gebaut, was die Spezifikation verlangt (YAGNI). Die Logik ohne UI (Konfiguration,
@@ -44,6 +49,9 @@ ohne UI-Abhängigkeit. Code-Behind gibt es nur für reine View-Belange.
 - **Runtime/UI**: .NET 10, WPF, MVVM (CommunityToolkit.Mvvm).
 - **Video**: WebView2 (Evergreen-Runtime) mit lokal gebündeltem hls.js; OSD und Effekte als HTML/CSS/Canvas im selben WebView.
 - **Tray**: Windows-Notification-Area-Icon mit Kontextmenü; globaler Hotkey über `RegisterHotKey`.
+- **Icons**: Google Material Icons als lokal gebündelte Schrift (Apache-2.0), in WebView und WPF.
+- **Eigener Stream**: gebündeltes ffmpeg (LGPL-Build, unverändert, als eigener Prozess) für Aufnahme
+  und HLS-Kodierung; Kestrel im App-Prozess als HTTP-Server, nur während des Sendens.
 - **Auslieferung**: Velopack-Installer mit Auto-Update aus GitHub Releases, gebaut per GitHub Actions.
 - **Konfiguration**: JSON unter `%AppData%\CCTV Tray\settings.json`, versioniert (Schema-Version im Dokument).
 - **Sprache**: Oberfläche Deutsch; OSD-Texte im Bild Englisch im Retro-Stil (CAM 01, REC, NO SIGNAL).
@@ -63,4 +71,4 @@ muss das dort begründen. Änderungen an der Constitution werden versioniert (Se
 Prinzip entfernt oder grundlegend geändert, MINOR = Prinzip oder Abschnitt hinzugefügt,
 PATCH = Klarstellung).
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-08 | **Last Amended**: 2026-12-08
+**Version**: 1.1.0 | **Ratified**: 2026-12-08 | **Last Amended**: 2026-12-08
