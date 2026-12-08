@@ -182,7 +182,13 @@ lecken):
   (`WebResourceResponseReceived`) mit `Content-Type` `application/vnd.apple.mpegurl` bzw.
   `application/x-mpegURL`.
 - Laufzeit: bis zu 15 s nach `NavigationCompleted` der Hauptseite, abbrechbar (FR-034). Es gibt
-  keine Klicks und keine Skript-Injektionen, die Seiteninhalte verändern.
+  keine Klicks und keine Skript-Injektionen, die Seiteninhalte verändern. Wurde mindestens eine
+  Playlist gefunden und kommt 5 s lang keine neue Adresse hinzu, endet der Mitschnitt vorzeitig.
+  Meldet die Seite nach 30 s noch kein `NavigationCompleted`, beginnen die 15 s trotzdem.
+  Pop-ups, Downloads, Skript-Dialoge und Berechtigungsanfragen werden abgelehnt, der Ton ist stumm.
+- Jede Playlist-Adresse wird einmal mit einem eigenen `HttpClient` (eigene Cookies je Lauf)
+  geladen, zuerst ohne Sitzungsparameter. Antworten ohne `#EXTM3U` (z. B. 404 einer gerade nicht
+  sendenden Kamera) fallen weg.
 - **Deduplizierung** (rein, in Core: `PlaylistClassifier`): Jede gefundene Playlist wird einmal
   geladen. Enthält sie `#EXT-X-STREAM-INF`, ist sie eine Master-Playlist; ihre Varianten werden
   aus der Ergebnisliste entfernt. Query-Parameter wie `session=`, `cookieCheck=`, `token=` werden

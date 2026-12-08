@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using CctvTray.App.Dialogs;
+using CctvTray.App.Discovery;
 using CctvTray.App.Flyout;
 using CctvTray.App.Platform;
 using CctvTray.App.Tray;
@@ -170,6 +171,11 @@ public partial class App : Application
         if (e.Args.Contains(DevMonitor.Argument))
         {
             _ = _services.GetRequiredService<DevMonitor>().RunAsync(this, e.Args);
+        }
+
+        if (e.Args.Contains(DevDiscover.Argument))
+        {
+            _ = _services.GetRequiredService<DevDiscover>().RunAsync(this, e.Args);
         }
 
         if (e.Args.Contains(DevToggleTest.Argument))
@@ -357,6 +363,7 @@ public partial class App : Application
             _services.GetRequiredService<WebViewHost>(),
             _services.GetRequiredService<StreamProxyHandler>().Whitelist,
             _settings,
+            _services.GetRequiredService<StreamDiscoveryService>(),
             _services.GetRequiredService<ILogger<CamerasWindow>>());
         _camerasWindow.Closed += (_, _) => _camerasWindow = null;
         _camerasWindow.Show();

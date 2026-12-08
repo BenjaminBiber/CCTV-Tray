@@ -1,4 +1,5 @@
 using System.Windows;
+using CctvTray.App.Discovery;
 using CctvTray.App.Web;
 using CctvTray.Core.Playback;
 using CctvTray.Core.Settings;
@@ -14,6 +15,7 @@ public partial class CamerasWindow : Window
     private readonly ProxyWhitelist _whitelist;
     private readonly SettingsStore _settings;
     private readonly ILogger _logger;
+    private readonly StreamDiscoveryService _discovery;
 
     /// <summary>
     /// Erzeugt den Dialog.
@@ -22,14 +24,17 @@ public partial class CamerasWindow : Window
     /// <param name="webViewHost">Host für die Vorschau-WebView im Bearbeiten-Dialog.</param>
     /// <param name="whitelist">Whitelist des Stream-Proxys für die Vorschau.</param>
     /// <param name="settings">Konfiguration (Zeiten und Darstellung der Vorschau).</param>
+    /// <param name="discovery">Erkennung von Streams auf Webseiten.</param>
     /// <param name="logger">Logger.</param>
     public CamerasWindow(
         CamerasViewModel viewModel,
         WebViewHost webViewHost,
         ProxyWhitelist whitelist,
         SettingsStore settings,
+        StreamDiscoveryService discovery,
         ILogger logger)
     {
+        _discovery = discovery;
         _viewModel = viewModel;
         _webViewHost = webViewHost;
         _whitelist = whitelist;
@@ -46,6 +51,27 @@ public partial class CamerasWindow : Window
         {
             _viewModel.Add(camera);
             _logger.LogInformation("Kamera {Name} hinzugefügt (noch nicht gespeichert)", camera.Name);
+        }
+    }
+
+    private void OnDiscover(object sender, RoutedEventArgs e)
+    {
+        var viewModel = new DiscoveryViewModel(_discovery, _viewModel.CamerasExcept(-1));
+        var dialog = new DiscoveryWindow(viewModel, _webViewHost, _whitelist, _settings.Current, _logger) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            foreach (var camera in viewModel.Accepted)
+            {
+                _viewModel.Add(camera);
+            }
+
+            _logger.LogInformation(
+                "{Count} erkannte Kameras übernommen (noch nicht gespeichert): {Names}",
+                viewModel.Accepted.Count, string.Join(", ", viewModel.Accepted.Select(camera => camera.Name)));
+        }
+        else if (dialog.ManualAddRequested)
+        {
+            OnAdd(sender, e);
         }
     }
 
