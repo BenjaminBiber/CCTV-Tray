@@ -1,0 +1,56 @@
+<Window x:Class="CctvTray.App.Dialogs.CameraEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="{Binding Title}"
+        AutomationProperties.AutomationId="CameraEditWindow"
+        Style="{StaticResource Retro.Window}"
+        SizeToContent="Height"
+        Width="480"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{StaticResource Retro.Surface}" />
+            <Setter Property="Foreground" Value="{StaticResource Retro.Foreground}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Retro.Border}" />
+            <Setter Property="CaretBrush" Value="{StaticResource Retro.Accent}" />
+            <Setter Property="Padding" Value="4,2" />
+            <Setter Property="Margin" Value="0,2,0,6" />
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="Foreground" Value="{StaticResource Retro.Foreground}" />
+            <Setter Property="Padding" Value="0,4,8,0" />
+        </Style>
+    </Window.Resources>
+    <StackPanel Margin="20">
+        <TextBlock Style="{StaticResource Retro.Heading}" Text="KAMERA" />
+        <Label Content="Name (1–40 Zeichen)" Target="{Binding ElementName=NameBox}" />
+        <TextBox x:Name="NameBox" AutomationProperties.AutomationId="CameraName" MaxLength="40"
+                 Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+        <Label Content="Stream-URL (.m3u8)" Target="{Binding ElementName=UrlBox}" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="UrlBox" AutomationProperties.AutomationId="CameraUrl"
+                     Text="{Binding StreamUrl, UpdateSourceTrigger=PropertyChanged}" />
+            <Button Grid.Column="1" Content="Vorschau" Margin="6,2,0,6" Click="OnPreview"
+                    AutomationProperties.AutomationId="PreviewButton" />
+        </Grid>
+        <Border BorderBrush="{StaticResource Retro.Border}" BorderThickness="1" Background="Black"
+                Width="432" Height="243" Margin="0,4,0,4">
+            <wv2:WebView2 x:Name="Preview" AutomationProperties.AutomationId="PreviewView" />
+        </Border>
+        <TextBlock Text="{Binding PreviewStatus}" Foreground="{StaticResource Retro.Accent}"
+                   AutomationProperties.AutomationId="PreviewStatus" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Errors}" Foreground="#FFFF6666" TextWrapping="Wrap" Margin="0,8,0,0"
+                   AutomationProperties.AutomationId="CameraErrors" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Speichern" IsDefault="True" Click="OnSave" Margin="0,0,8,0"
+                    AutomationProperties.AutomationId="SaveButton" />
+            <Button Content="Abbrechen" IsCancel="True" AutomationProperties.AutomationId="CancelButton" />
+        </StackPanel>
+    </StackPanel>
+</Window>
