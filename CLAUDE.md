@@ -17,7 +17,7 @@ Weicht Code davon ab, wird das Dokument im selben Commit angepasst und die Abwei
 ```powershell
 dotnet build CctvTray.slnx -c Debug
 dotnet test CctvTray.slnx
-node --test src/CctvTray.App/Web/tests/
+node --test "src/CctvTray.App/Web/tests/*.test.mjs"
 dotnet run --project src/CctvTray.App
 ```
 

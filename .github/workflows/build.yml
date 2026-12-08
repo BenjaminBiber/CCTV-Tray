@@ -1,0 +1,31 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build
+        run: dotnet build CctvTray.slnx -c Release
+
+      - name: dotnet test
+        run: dotnet test CctvTray.slnx -c Release --no-build
+
+      - name: node --test
+        run: node --test "src/CctvTray.App/Web/tests/*.test.mjs"

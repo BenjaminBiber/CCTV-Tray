@@ -23,7 +23,7 @@ dotnet test CctvTray.slnx
 ```
 
 ```powershell
-node --test src/CctvTray.App/Web/tests/
+node --test "src/CctvTray.App/Web/tests/*.test.mjs"
 ```
 
 Erwartung: alles grün. Die Core-Tests decken `FlyoutPlacement`, `ProxyUrl`, `PlaylistClassifier`,
