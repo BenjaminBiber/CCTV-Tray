@@ -8,8 +8,18 @@
 # Stream-Modus (specs/002 SC-103): powershell -ExecutionPolicy Bypass -File tools/measure.ps1 -Stream [-VideoDevice "<name>"]
 #   [-Quality 720p] [-StreamSeconds 60]: sendet ohne -VideoDevice die Testquelle, misst nach 10 s Anlauf die CPU des
 #   ffmpeg-Kindprozesses (und der App) über StreamSeconds; Ergebnis in artifacts/measure-stream.md, Ziel ffmpeg < 15 %.
+# Bewegungs-Modus (specs/003 SC-203): powershell -ExecutionPolicy Bypass -File tools/measure.ps1 -Motion
+#   [-MotionStreams url1,url2] [-MotionSeconds 60]: startet die App mit geschlossenem Flyout, misst 20 s ohne Erkennung
+#   (Grundlinie), schaltet sie per „Konfiguration neu laden“ für alle Kameras ein und misst nach 15 s Anlauf über
+#   MotionSeconds CPU (ffmpeg-Dekoder + Mehrverbrauch CCTVTray) und zusätzlichen privaten Arbeitsspeicher je Kamera.
+#   Ergebnis in artifacts/measure-motion.md, Ziele ≤ 5 % CPU und ≤ 80 MB je Kamera.
 param(
     [switch]$Stream,
+    [switch]$Motion,
+    [string[]]$MotionStreams = @(
+        'https://hofkamera.weidezaun.net/hls/cam1/index.m3u8',
+        'https://hofkamera.weidezaun.net/hls/cam2/index.m3u8'),
+    [int]$MotionSeconds = 60,
     [string]$VideoDevice = '',
     [string]$Quality = '720p',
     [int]$StreamSeconds = 60,
@@ -99,6 +109,112 @@ if ($Stream) {
     ) -join "`n"
     Write-Host $md
     Set-Content -Path (Join-Path $artifacts 'measure-stream.md') -Value $md -Encoding UTF8
+    Write-Host ($(if ($ok) { 'PASS' } else { 'FAIL' }))
+    if ($ok) { Remove-Item -Recurse -Force $home_ -ErrorAction SilentlyContinue } else { Write-Host "Log: $home_\logs" }
+    exit ($(if ($ok) { 0 } else { 1 }))
+}
+
+if ($Motion) {
+    $exePath = (Resolve-Path $exe).Path
+    if (Get-Process CCTVTray -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exePath }) { throw 'Es läuft bereits eine Instanz dieses Builds.' }
+    $n = 0
+    $motionCameras = @($MotionStreams | ForEach-Object {
+        $n++
+        [ordered]@{ id = [guid]::NewGuid().ToString(); name = "CAM $n"; streamUrl = $_; enabled = $true
+            motion = [ordered]@{ enabled = $true; sensitivity = 5 } }
+    })
+    function WriteMotionSettings([bool]$on) {
+        [ordered]@{ schemaVersion = 2; cameras = $motionCameras; motion = [ordered]@{ enabled = $on } } | ConvertTo-Json -Depth 6 |
+            Set-Content -Path (Join-Path $home_ 'settings.json') -Encoding UTF8
+    }
+    function MotionLog { Get-ChildItem (Join-Path $home_ 'logs') -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object {
+        $s = [System.IO.File]::Open($_.FullName, 'Open', 'Read', 'ReadWrite')
+        try { (New-Object System.IO.StreamReader($s)).ReadToEnd() } finally { $s.Dispose() } } }
+    function Decoders([int]$appId) { @(Get-CimInstance Win32_Process -Filter "Name = 'ffmpeg.exe' AND ParentProcessId = $appId" |
+        ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }) }
+    function PrivateMb([int[]]$ids) {
+        $perf = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Property IDProcess, WorkingSetPrivate
+        (@($perf | Where-Object { $ids -contains [int]$_.IDProcess }) | Measure-Object -Property WorkingSetPrivate -Sum).Sum / 1MB
+    }
+    # Mittlere CPU (Prozent aller Kerne) und maximaler privater Arbeitssatz über $seconds; Prozesse je Stichprobe neu.
+    function MeasureMotion([int]$seconds, [switch]$WithDecoders) {
+        $appCpu0 = $app.TotalProcessorTime.TotalSeconds; $t0 = Get-Date
+        $decCpu = @{}; $appMem = 0.0; $decMem = 0.0
+        while (((Get-Date) - $t0).TotalSeconds -lt $seconds) {
+            Start-Sleep -Seconds 5
+            if ($app.HasExited) { throw "App wurde während der Messung beendet, siehe $home_\logs" }
+            $app.Refresh()
+            $decs = if ($WithDecoders) { Decoders $app.Id } else { @() }
+            foreach ($d in $decs) { $d.Refresh(); $decCpu[$d.Id] = $d.TotalProcessorTime.TotalSeconds - $(if ($decStart.ContainsKey($d.Id)) { $decStart[$d.Id] } else { 0 }) }
+            $appMem = [math]::Max($appMem, (PrivateMb @($app.Id)))
+            if ($decs.Count -gt 0) { $decMem = [math]::Max($decMem, (PrivateMb @($decs | ForEach-Object { $_.Id }))) }
+        }
+        $elapsed = ((Get-Date) - $t0).TotalSeconds
+        [pscustomobject]@{
+            AppCpu = ($app.TotalProcessorTime.TotalSeconds - $appCpu0) / $elapsed / $cores * 100
+            DecCpu = (($decCpu.Values | Measure-Object -Sum).Sum) / $elapsed / $cores * 100
+            AppMem = $appMem; DecMem = $decMem; Decoders = $decCpu.Count
+        }
+    }
+
+    WriteMotionSettings $false
+    $env:CCTVTRAY_HOME = $home_
+    $app = Start-Process -FilePath $exe -PassThru
+    $env:CCTVTRAY_HOME = $null
+    try {
+        Start-Sleep -Seconds 10
+        Write-Host 'Grundlinie ohne Erkennung (20 s) …'
+        $decStart = @{}
+        $base = MeasureMotion 20
+        WriteMotionSettings $true
+        $env:CCTVTRAY_HOME = $home_
+        Start-Process -FilePath $exe -ArgumentList '--dev-reload-config' -Wait
+        $env:CCTVTRAY_HOME = $null
+        $deadline = (Get-Date).AddSeconds(60)
+        while ((Decoders $app.Id).Count -lt $motionCameras.Count -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+        if ((Decoders $app.Id).Count -lt $motionCameras.Count) { throw "Nicht alle Dekoder gestartet, siehe $home_\logs" }
+        Write-Host "$($motionCameras.Count) Dekoder laufen; 15 s Anlauf, dann $MotionSeconds s Messung …"
+        Start-Sleep -Seconds 15
+        $decStart = @{}
+        foreach ($d in Decoders $app.Id) { $d.Refresh(); $decStart[$d.Id] = $d.TotalProcessorTime.TotalSeconds }
+        $on = MeasureMotion $MotionSeconds -WithDecoders
+        $log = MotionLog
+        $restarts = ([regex]::Matches($log, 'Pipeline unterbrochen')).Count
+        $events = ([regex]::Matches($log, ': Beginn [0-9a-f-]{36} ')).Count
+    }
+    finally {
+        if (-not $app.HasExited) {
+            $env:CCTVTRAY_HOME = $home_
+            Start-Process -FilePath $exe -ArgumentList '--dev-exit' -Wait
+            $env:CCTVTRAY_HOME = $null
+            if (-not $app.WaitForExit(10000)) { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue }
+        }
+    }
+
+    # Die Zahl analysierter Frames steht erst nach dem Beenden im Log; ohne sie wäre eine Messung ohne Dekodierung
+    # (z. B. falsches Containerformat) nicht von einer sparsamen zu unterscheiden.
+    $frames = ([regex]::Matches((MotionLog), '(\d+) Frames analysiert') | ForEach-Object { [int]$_.Groups[1].Value } | Measure-Object -Sum).Sum
+    $minFrames = [int]($motionCameras.Count * 2 * $MotionSeconds * 0.8)
+    $count = $motionCameras.Count
+    $cpuPer =($on.DecCpu + [math]::Max(0.0, $on.AppCpu - $base.AppCpu)) / $count
+    $memPer = ($on.DecMem + [math]::Max(0.0, $on.AppMem - $base.AppMem)) / $count
+    $cpuName = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim()
+    $ok = $cpuPer -le 5 -and $memPer -le 80 -and $restarts -eq 0 -and $frames -ge $minFrames
+    $md = @(
+        "| Messung | Wert | Ziel |",
+        "|---|---|---|",
+        ("| Kameras / Dauer / Rechner | {0} / {1} s / {2}, {3} logische Kerne | – |" -f $count, $MotionSeconds, $cpuName, $cores),
+        ("| CPU ffmpeg-Dekoder gesamt (Mittel) | {0:F2} % | – |" -f $on.DecCpu),
+        ("| CPU CCTVTray ohne / mit Erkennung | {0:F2} % / {1:F2} % | – |" -f $base.AppCpu, $on.AppCpu),
+        ("| **CPU je Kamera** (Dekoder + Mehrverbrauch App) | **{0:F2} %** | ≤ 5 % |" -f $cpuPer),
+        ("| Privater Arbeitsspeicher Dekoder gesamt (max.) | {0:F0} MB | – |" -f $on.DecMem),
+        ("| Privater Arbeitsspeicher CCTVTray ohne / mit Erkennung | {0:F0} MB / {1:F0} MB | – |" -f $base.AppMem, $on.AppMem),
+        ("| **Zusätzlicher Arbeitsspeicher je Kamera** | **{0:F0} MB** | ≤ 80 MB |" -f $memPer),
+        ("| Analysierte Frames (alle Kameras, bis App-Ende) | {0} | ≥ {1} |" -f $frames, $minFrames),
+        ("| Pipeline-Unterbrechungen / Ereignisse in der Messung | {0} / {1} | 0 / – |" -f $restarts, $events)
+    ) -join "`n"
+    Write-Host $md
+    Set-Content -Path (Join-Path $artifacts 'measure-motion.md') -Value $md -Encoding UTF8
     Write-Host ($(if ($ok) { 'PASS' } else { 'FAIL' }))
     if ($ok) { Remove-Item -Recurse -Force $home_ -ErrorAction SilentlyContinue } else { Write-Host "Log: $home_\logs" }
     exit ($(if ($ok) { 0 } else { 1 }))

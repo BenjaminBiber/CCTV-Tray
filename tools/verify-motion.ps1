@@ -6,7 +6,8 @@
     Voraussetzung: dotnet build CctvTray.slnx -c Debug, tools/fetch-ffmpeg.ps1. Fehlen die Clips, ruft das Skript
     tools/make-motion-clips.ps1 auf. Ablauf mit eigenem CCTVTRAY_HOME und geschlossenem Flyout:
 
-      A  Alle Clips als Kameras mit Erkennung an (zone-only mit Zone oben links) plus eine Offline-Kamera; die App
+      A  Alle Clips als Kameras mit Erkennung an (zone-only mit Zone oben links, fmp4-box als fragmentiertes MP4)
+         plus eine Offline-Kamera; die App
          liefert die Clips selbst aus (--dev-serve-folder). 20 s nach Clipstart wird der Dekoder von still-noise
          abgeschossen. Danach: Ereignisse je Clip, two-phases genau eins mit Beginn 10 ± 3 s nach Clipstart, Bilder
          (volle Auflösung und 320 px), Verzögerung Segment-Eintreffen → Ereignis ≤ 3 s, ffmpeg im Job-Objekt,
@@ -33,7 +34,7 @@ $exe = Join-Path $root 'src/CctvTray.App/bin/Debug/net10.0-windows/CCTVTray.exe'
 $clips = Join-Path $root 'artifacts/motion-clips'
 $artifacts = Join-Path $root 'artifacts'
 if (-not (Test-Path $exe)) { throw "App fehlt unter $exe – zuerst dotnet build CctvTray.slnx -c Debug" }
-if (-not (Test-Path (Join-Path $clips 'two-phases/index.m3u8'))) {
+if (-not (Test-Path (Join-Path $clips 'fmp4-box/index.m3u8'))) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'make-motion-clips.ps1')
     if ($LASTEXITCODE -ne 0) { throw 'make-motion-clips.ps1 fehlgeschlagen' }
 }
@@ -73,7 +74,7 @@ function NewHome([string]$tag) {
     $dir
 }
 
-$clipNames = @('still-noise', 'light-ramp', 'moving-box', 'small-box', 'zone-only', 'two-phases')
+$clipNames = @('still-noise', 'light-ramp', 'moving-box', 'small-box', 'zone-only', 'two-phases', 'fmp4-box')
 $cameras = @($clipNames + 'offline' | ForEach-Object {
     # Kein „$zones = if …“: PowerShell entrollt das Array dabei zu $null bzw. zum einzelnen Element.
     $zones = @()
@@ -120,7 +121,7 @@ function FfmpegChildren([int]$appId) {
 }
 
 function DecoderPid([string]$dir, [string]$camera) {
-    $line = LogLines $dir "Bewegung ${camera}: Dekoder gestartet \(PID \d+\)" | Select-Object -Last 1
+    $line = LogLines $dir "Bewegung ${camera}: Dekoder gestartet \(PID \d+" | Select-Object -Last 1
     if (-not $line) { return $null }
     [int]([regex]::Match($line, 'PID (\d+)').Groups[1].Value)
 }
@@ -171,7 +172,7 @@ try {
     if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
 
     $events = Events $home_
-    $expect = [ordered]@{ 'moving-box' = '>=1'; 'small-box' = '>=1'; 'two-phases' = '1'; 'still-noise' = '0'; 'light-ramp' = '0'; 'zone-only' = '0'; 'offline' = '0' }
+    $expect = [ordered]@{ 'moving-box' = '>=1'; 'fmp4-box' = '>=1'; 'small-box' = '>=1'; 'two-phases' = '1'; 'still-noise' = '0'; 'light-ramp' = '0'; 'zone-only' = '0'; 'offline' = '0' }
     foreach ($name in $expect.Keys) {
         $count = @($events | Where-Object { $_.cameraName -eq $name }).Count
         $ok = if ($expect[$name] -eq '>=1') { $count -ge 1 } else { $count -eq [int]$expect[$name] }
@@ -230,7 +231,7 @@ try {
     WriteSettings $home_ $false
     Signal $home_ '--dev-reload-config'
     $reloadAt = [DateTimeOffset]::Now
-    WaitLog $home_ '\(Settings: 0 gestartet, 6 gestoppt\)' 10 | Out-Null
+    WaitLog $home_ "\(Settings: 0 gestartet, $($cameras.Count - 1) gestoppt\)" 10 | Out-Null
     $reload = LogLines $home_ 'Kameras aus .* geladen' | Select-Object -Last 1
     $lastStop = LogLines $home_ 'Pipeline gestoppt nach' | Select-Object -Last 1
     $ms = ((LogTime $lastStop) - (LogTime $reload)).TotalMilliseconds
@@ -240,14 +241,14 @@ try {
     # ------------------------------------------------------------ D: Standby / Resume
     WriteSettings $home_ $true
     Signal $home_ '--dev-reload-config'
-    WaitLog $home_ '\(Settings: 7 gestartet' 10 | Out-Null
+    WaitLog $home_ "\(Settings: $($cameras.Count) gestartet" 10 | Out-Null
     Signal $home_ '--dev-motion-suspend'
-    WaitLog $home_ '\(Standby \(simuliert\): 0 gestartet, 7 gestoppt\)' 10 | Out-Null
+    WaitLog $home_ "\(Standby \(simuliert\): 0 gestartet, $($cameras.Count) gestoppt\)" 10 | Out-Null
     Start-Sleep -Seconds 1
     $suspended = FfmpegChildren $app.Id
     Signal $home_ '--dev-motion-resume'
-    WaitLog $home_ '\(Standby beendet \(simuliert\): 7 gestartet' 10 | Out-Null
-    Check 'Standby stoppt, Resume startet neu' ($suspended.Count -eq 0) "ffmpeg im Standby: $($suspended.Count), danach 7 Pipelines gestartet"
+    WaitLog $home_ "\(Standby beendet \(simuliert\): $($cameras.Count) gestartet" 10 | Out-Null
+    Check 'Standby stoppt, Resume startet neu' ($suspended.Count -eq 0) "ffmpeg im Standby: $($suspended.Count), danach $($cameras.Count) Pipelines gestartet"
 
     # ------------------------------------------------------------ E: App hart beenden
     WaitLog $home_ 'Dekoder gestartet' 15 | Out-Null
