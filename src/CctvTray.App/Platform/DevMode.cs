@@ -24,8 +24,24 @@ public static class DevMode
     /// <summary>Laufende Instanz regulär beenden (an die laufende Instanz weitergeleitet).</summary>
     public const string ExitArgument = "--dev-exit";
 
+    /// <summary>Standby für die Bewegungserkennung simulieren (an die laufende Instanz weitergeleitet).</summary>
+    public const string MotionSuspendArgument = "--dev-motion-suspend";
+
+    /// <summary>Standby-Ende für die Bewegungserkennung simulieren (an die laufende Instanz weitergeleitet).</summary>
+    public const string MotionResumeArgument = "--dev-motion-resume";
+
+    /// <summary>Bewegungserkennung startet, als fehle ffmpeg.</summary>
+    public const string MotionNoFfmpegArgument = "--dev-motion-no-ffmpeg";
+
+    /// <summary>„Konfiguration neu laden“ auslösen (an die laufende Instanz weitergeleitet).</summary>
+    public const string ReloadConfigArgument = "--dev-reload-config";
+
     /// <summary>Argumente, die eine zweite Instanz an die erste weiterleitet.</summary>
-    public static IReadOnlyList<string> ForwardedArguments { get; } = [StreamStartArgument, StreamStopArgument, StreamSuspendArgument, ExitArgument];
+    public static IReadOnlyList<string> ForwardedArguments { get; } =
+    [
+        StreamStartArgument, StreamStopArgument, StreamSuspendArgument, ExitArgument,
+        MotionSuspendArgument, MotionResumeArgument, ReloadConfigArgument,
+    ];
 
     /// <summary>Debug-Argumente sind freigeschaltet (Debug-Build oder <c>CCTVTRAY_DEV=1</c>).</summary>
     public static bool IsEnabled =>

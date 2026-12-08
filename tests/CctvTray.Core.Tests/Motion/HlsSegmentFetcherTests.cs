@@ -132,6 +132,27 @@ public class HlsSegmentFetcherTests
     }
 
     [Fact]
+    public async Task ResumeAfterSkipsAlreadyProcessedSegments()
+    {
+        Media(1, 2, 3);
+        await using var e = _fetcher.ReadAsync(Master, 2, TestContext.Current.CancellationToken)
+            .GetAsyncEnumerator(TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, (await Next(e)).Segment!.Sequence);
+        Assert.DoesNotContain(_handler.Requests, r => r.RequestUri!.AbsolutePath.EndsWith("seg2.ts", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ResumeAfterBeyondRestartedPlaylistStartsOver()
+    {
+        Media(0, 1);
+        await using var e = _fetcher.ReadAsync(Master, 50, TestContext.Current.CancellationToken)
+            .GetAsyncEnumerator(TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, (await Next(e)).Segment!.Sequence);
+    }
+
+    [Fact]
     public async Task MissingSegmentIsAnErrorResultAndNextIsDiscontinuous()
     {
         Media(1, 2, 3);

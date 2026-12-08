@@ -58,13 +58,26 @@ public sealed class HlsSegmentFetcher
     /// <param name="playlistUri">Original-Adresse der Master- oder Media-Playlist.</param>
     /// <param name="cancellationToken">Abbruch.</param>
     /// <returns>Segmente in Reihenfolge und Fehler einzelner Segmente.</returns>
+    public IAsyncEnumerable<HlsFetchResult> ReadAsync(Uri playlistUri, CancellationToken cancellationToken = default) =>
+        ReadAsync(playlistUri, null, cancellationToken);
+
+    /// <summary>
+    /// Wie <see cref="ReadAsync(Uri, CancellationToken)"/>, setzt aber nach einem früheren Lauf fort: Segmente bis
+    /// einschließlich <paramref name="resumeAfter"/> werden übersprungen, damit ein Neustart der Pipeline das
+    /// Playlist-Fenster nicht erneut liefert. Beginnt die Playlist neu (kleinere Sequenz), wird von vorn geliefert.
+    /// </summary>
+    /// <param name="playlistUri">Original-Adresse der Master- oder Media-Playlist.</param>
+    /// <param name="resumeAfter">Zuletzt verarbeitete Sequenznummer oder <c>null</c>.</param>
+    /// <param name="cancellationToken">Abbruch.</param>
+    /// <returns>Segmente in Reihenfolge und Fehler einzelner Segmente.</returns>
     public async IAsyncEnumerable<HlsFetchResult> ReadAsync(
         Uri playlistUri,
+        long? resumeAfter,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(playlistUri);
         var mediaUri = playlistUri;
-        long? last = null;
+        var last = resumeAfter;
         var gap = false;
         var resolvedVariant = false;
 
