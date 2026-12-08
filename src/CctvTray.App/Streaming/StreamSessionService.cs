@@ -13,7 +13,7 @@ namespace CctvTray.App.Streaming;
 /// Sendesitzung der App: verbindet <see cref="StreamSession"/> mit ffmpeg, Encoder-Wahl, Settings (Token, Port, Geräte)
 /// und dem App-Lebenszyklus. Standby und App-Ende stoppen die Sitzung (spec 002 FR-110).
 /// </summary>
-public sealed partial class StreamSessionService : IHostedService, IAsyncDisposable
+public sealed class StreamSessionService : IHostedService, IAsyncDisposable
 {
     /// <summary>Elternordner der Arbeitsordner: <c>%LocalAppData%\Temp\CCTVTray-stream</c>.</summary>
     public static readonly string WorkRoot = Path.Combine(Path.GetTempPath(), "CCTVTray-stream");
@@ -386,33 +386,34 @@ public sealed partial class StreamSessionService : IHostedService, IAsyncDisposa
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Sendung: {Count} alte Arbeitsordner unter {Root} gelöscht")]
-    private static partial void LogStaleDeleted(ILogger logger, int count, string root);
+    // Kein [LoggerMessage]: Der Generator läuft im WPF-Hilfsprojekt (*_wpftmp.csproj) ab SDK 10.0.4xx doppelt (CS0757/CS0102).
+    private static void LogStaleDeleted(ILogger logger, int count, string root) =>
+        logger.LogInformation("Sendung: {Count} alte Arbeitsordner unter {Root} gelöscht", count, root);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Sendung: alte Arbeitsordner konnten nicht gelöscht werden")]
-    private static partial void LogStaleFailed(ILogger logger, Exception exception);
+    private static void LogStaleFailed(ILogger logger, Exception exception) =>
+        logger.LogWarning(exception, "Sendung: alte Arbeitsordner konnten nicht gelöscht werden");
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Sendung nicht gestartet: {Message}")]
-    private static partial void LogStartRejected(ILogger logger, string message);
+    private static void LogStartRejected(ILogger logger, string message) =>
+        logger.LogWarning("Sendung nicht gestartet: {Message}", message);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Sendung: neuer Token erzeugt und gespeichert")]
-    private static partial void LogTokenCreated(ILogger logger);
+    private static void LogTokenCreated(ILogger logger) =>
+        logger.LogInformation("Sendung: neuer Token erzeugt und gespeichert");
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Sendung: Link erneuert, alter Token ungültig")]
-    private static partial void LogTokenRenewed(ILogger logger);
+    private static void LogTokenRenewed(ILogger logger) =>
+        logger.LogInformation("Sendung: Link erneuert, alter Token ungültig");
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Sendung: neuer Token konnte nicht gespeichert werden")]
-    private static partial void LogTokenNotSaved(ILogger logger, Exception exception);
+    private static void LogTokenNotSaved(ILogger logger, Exception exception) =>
+        logger.LogWarning(exception, "Sendung: neuer Token konnte nicht gespeichert werden");
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Sendung: keine LAN-Adresse gefunden, nur 127.0.0.1")]
-    private static partial void LogNoLan(ILogger logger);
+    private static void LogNoLan(ILogger logger) =>
+        logger.LogWarning("Sendung: keine LAN-Adresse gefunden, nur 127.0.0.1");
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Sendung: {Count} Zuschauer")]
-    private static partial void LogViewers(ILogger logger, int count);
+    private static void LogViewers(ILogger logger, int count) =>
+        logger.LogInformation("Sendung: {Count} Zuschauer", count);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Sendung: {Reason} – Sendung wird gestoppt")]
-    private static partial void LogSuspend(ILogger logger, string reason);
+    private static void LogSuspend(ILogger logger, string reason) =>
+        logger.LogInformation("Sendung: {Reason} – Sendung wird gestoppt", reason);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Sendung: Stopp bei Standby fehlgeschlagen")]
-    private static partial void LogSuspendStopFailed(ILogger logger, Exception exception);
+    private static void LogSuspendStopFailed(ILogger logger, Exception exception) =>
+        logger.LogError(exception, "Sendung: Stopp bei Standby fehlgeschlagen");
 }

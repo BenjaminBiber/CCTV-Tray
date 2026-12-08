@@ -11,7 +11,7 @@ namespace CctvTray.App.Streaming;
 /// ffmpeg als Encoder einer Sendung: läuft im <see cref="JobObject"/>, stoppt per <c>q</c> auf stdin und nach
 /// <see cref="StopGrace"/> per Kill; stderr landet gekürzt und rate-limitiert im Log.
 /// </summary>
-public sealed partial class FfmpegProcess : IStreamEncoder
+public sealed class FfmpegProcess : IStreamEncoder
 {
     /// <summary>Frist zwischen <c>q</c> und Kill.</summary>
     public static readonly TimeSpan StopGrace = TimeSpan.FromSeconds(2);
@@ -188,18 +188,19 @@ public sealed partial class FfmpegProcess : IStreamEncoder
         return code;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "ffmpeg gestartet (PID {ProcessId})")]
-    private static partial void LogStarted(ILogger logger, int processId);
+    // Kein [LoggerMessage]: Der Generator läuft im WPF-Hilfsprojekt (*_wpftmp.csproj) ab SDK 10.0.4xx doppelt (CS0757/CS0102).
+    private static void LogStarted(ILogger logger, int processId) =>
+        logger.LogInformation("ffmpeg gestartet (PID {ProcessId})", processId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "ffmpeg beendet (PID {ProcessId}, Code {ExitCode})")]
-    private static partial void LogExited(ILogger logger, int processId, int exitCode);
+    private static void LogExited(ILogger logger, int processId, int exitCode) =>
+        logger.LogInformation("ffmpeg beendet (PID {ProcessId}, Code {ExitCode})", processId, exitCode);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "ffmpeg: {Line}")]
-    private static partial void LogStderr(ILogger logger, string line);
+    private static void LogStderr(ILogger logger, string line) =>
+        logger.LogWarning("ffmpeg: {Line}", line);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "ffmpeg (PID {ProcessId}) reagiert {Seconds} s nicht auf q, wird beendet")]
-    private static partial void LogKill(ILogger logger, int processId, double seconds);
+    private static void LogKill(ILogger logger, int processId, double seconds) =>
+        logger.LogWarning("ffmpeg (PID {ProcessId}) reagiert {Seconds} s nicht auf q, wird beendet", processId, seconds);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "ffmpeg konnte nicht dem Job-Objekt zugeordnet werden")]
-    private static partial void LogJobFailed(ILogger logger, Exception exception);
+    private static void LogJobFailed(ILogger logger, Exception exception) =>
+        logger.LogError(exception, "ffmpeg konnte nicht dem Job-Objekt zugeordnet werden");
 }
