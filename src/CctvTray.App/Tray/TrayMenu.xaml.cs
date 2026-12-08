@@ -36,6 +36,12 @@ public partial class TrayMenu
     /// <summary>„Meine Kamera streamen…“.</summary>
     public event EventHandler? StreamRequested;
 
+    /// <summary>„Senden stoppen“ (nur während des Sendens sichtbar).</summary>
+    public event EventHandler? StopStreamRequested;
+
+    /// <summary>„Stream-Link kopieren“ (nur während des Sendens sichtbar).</summary>
+    public event EventHandler? CopyLinkRequested;
+
     /// <summary>„Einstellungen…“.</summary>
     public event EventHandler? SettingsRequested;
 
@@ -57,9 +63,22 @@ public partial class TrayMenu
     /// <summary>„Beenden“.</summary>
     public event EventHandler? ExitRequested;
 
-    /// <summary>Überschriften der Einträge in Menüreihenfolge, Trennlinien als <c>─</c>.</summary>
+    /// <summary>Überschriften der sichtbaren Einträge in Menüreihenfolge, Trennlinien als <c>─</c>.</summary>
     public IEnumerable<string> Headers =>
-        Items.Cast<object>().Select(item => item is System.Windows.Controls.MenuItem m ? (string)m.Header : "─");
+        Items.Cast<object>()
+            .Where(item => item is not UIElement { Visibility: Visibility.Collapsed })
+            .Select(item => item is System.Windows.Controls.MenuItem m ? (string)m.Header : "─");
+
+    /// <summary>
+    /// Zeigt während des Sendens „Senden stoppen“ und „Stream-Link kopieren“ statt „Meine Kamera streamen…“.
+    /// </summary>
+    /// <param name="live"><see langword="true"/> während der Sendung.</param>
+    public void SetStreaming(bool live)
+    {
+        StreamItem.Visibility = live ? Visibility.Collapsed : Visibility.Visible;
+        StopStreamItem.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
+        CopyLinkItem.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
+    }
 
 #if DEBUG
     /// <summary>
@@ -139,6 +158,10 @@ public partial class TrayMenu
     private void OnCameras(object sender, RoutedEventArgs e) => CamerasRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnStream(object sender, RoutedEventArgs e) => StreamRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnStopStream(object sender, RoutedEventArgs e) => StopStreamRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnCopyLink(object sender, RoutedEventArgs e) => CopyLinkRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
