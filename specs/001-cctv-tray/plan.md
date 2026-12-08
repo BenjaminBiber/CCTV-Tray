@@ -36,7 +36,7 @@ Velopack mit Updates aus GitHub Releases.
 
 **Performance Goals**: Flyout sichtbar < 300 ms; Bild ≤ 3 s nach Neuverbindung; 4 × 1080p@15 fps flüssig bei < 15 % CPU; NO SIGNAL ≤ 10 s nach Ausfall; Recovery ≤ 35 s
 
-**Constraints**: Im Leerlauf (Nachlauf abgelaufen) 0 Video-Bandbreite und < 1 % CPU; < 300 MB RAM gesamt (App + WebView2) im Dauerbetrieb; kein offener lokaler Port; keine Telemetrie; keine CDN-Abhängigkeit zur Laufzeit
+**Constraints**: Im Leerlauf (Nachlauf abgelaufen) 0 Video-Bandbreite und < 1 % CPU; < 300 MB RAM gesamt (App + WebView2) im Dauerbetrieb bei geschlossenem Flyout (mit vier offenen Kameras Richtwert ≈ 400 MB); kein offener lokaler Port; keine Telemetrie; keine CDN-Abhängigkeit zur Laufzeit
 
 **Scale/Scope**: 1 Nutzer, bis 9 Kanäle im Raster (bis 32 konfigurierbar); ~6 Fenster/Dialoge (Flyout, Kameras verwalten, Erkennung, Einstellungen, Über, Kamera bearbeiten); ~15 C#-Services, 6 JS-Module
 
