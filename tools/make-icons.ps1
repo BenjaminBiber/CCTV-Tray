@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Erzeugt die Retro-Kamera-Icons (tray-light.ico, tray-dark.ico, app.ico).
+    Erzeugt die Retro-Kamera-Icons (tray-light.ico, tray-dark.ico, app.ico und die -live-Varianten).
 
 .DESCRIPTION
     Zeichnet eine 16x16-Pixel-Art-Überwachungskamera (Gehäuse, Objektiv, roter REC-Punkt,
@@ -12,6 +12,8 @@
       tray-light.ico  helle Farben, für dunkle Taskleiste
       tray-dark.ico   dunkle Farben, für helle Taskleiste
       app.ico         neutrale Farben mit dunkler Kontur (Exe-Icon, Fenster)
+      tray-light-live.ico, tray-dark-live.ico
+                      wie die Tray-Varianten, zusätzlich roter Punkt unten rechts (während des Sendens)
 
     Deterministisch: keine Zufallswerte, keine Zeitstempel; ein erneuter Lauf liefert
     byteidentische Dateien.
@@ -50,10 +52,18 @@ $shapes = @(
     ,@(3, 13, 7, 1, 'M')    # Wandplatte, Fläche
 )
 
+# Live-Punkt unten rechts (nur in den -live-Varianten): Kontur in Gehäusekontur-Farbe, Fläche rot.
+$liveShapes = @(
+    ,@(11, 10, 5, 5, 'O')   # Live-Punkt, Kontur
+    ,@(12, 11, 3, 3, 'V')   # Live-Punkt, Fläche
+)
+
 $palettes = [ordered]@{
-    'tray-light.ico' = @{ O = '#F5F5F5'; B = '#9AA3AD'; H = '#CBD2D9'; S = '#6E7781'; M = '#C4CAD1'; L = '#1B1F23'; G = '#7FD8FF'; R = '#FF3B30' }
-    'tray-dark.ico'  = @{ O = '#1E2227'; B = '#5B636D'; H = '#87919B'; S = '#3F464E'; M = '#2E343B'; L = '#0D0F11'; G = '#7FD8FF'; R = '#E02020' }
-    'app.ico'        = @{ O = '#14181C'; B = '#8A939D'; H = '#C5CCD3'; S = '#5C646D'; M = '#3A4149'; L = '#0A0C0E'; G = '#6FE0FF'; R = '#FF2D2D' }
+    'tray-light.ico'      = @{ O = '#F5F5F5'; B = '#9AA3AD'; H = '#CBD2D9'; S = '#6E7781'; M = '#C4CAD1'; L = '#1B1F23'; G = '#7FD8FF'; R = '#FF3B30'; V = '#FF2020' }
+    'tray-dark.ico'       = @{ O = '#1E2227'; B = '#5B636D'; H = '#87919B'; S = '#3F464E'; M = '#2E343B'; L = '#0D0F11'; G = '#7FD8FF'; R = '#E02020'; V = '#E60000' }
+    'app.ico'             = @{ O = '#14181C'; B = '#8A939D'; H = '#C5CCD3'; S = '#5C646D'; M = '#3A4149'; L = '#0A0C0E'; G = '#6FE0FF'; R = '#FF2D2D'; V = '#FF2D2D' }
+    'tray-light-live.ico' = @{ Base = 'tray-light.ico'; Live = $true }
+    'tray-dark-live.ico'  = @{ Base = 'tray-dark.ico'; Live = $true }
 }
 
 function ConvertTo-Argb([string] $hex) {
@@ -61,9 +71,10 @@ function ConvertTo-Argb([string] $hex) {
         [Convert]::ToInt32($hex.Substring(3, 2), 16), [Convert]::ToInt32($hex.Substring(5, 2), 16))
 }
 
-function New-Cells([hashtable] $palette) {
+function New-Cells([hashtable] $palette, [bool] $live = $false) {
     $cells = New-Object 'System.Drawing.Color[,]' $grid, $grid   # Standard: transparent (alle 0)
-    foreach ($s in $shapes) {
+    $all = if ($live) { $shapes + $liveShapes } else { $shapes }
+    foreach ($s in $all) {
         $color = ConvertTo-Argb $palette[$s[4]]
         for ($y = $s[1]; $y -lt $s[1] + $s[3]; $y++) {
             for ($x = $s[0]; $x -lt $s[0] + $s[2]; $x++) { $cells[$x, $y] = $color }
@@ -127,7 +138,8 @@ $null = New-Item -ItemType Directory -Force -Path $OutDir
 $OutDir = (Resolve-Path $OutDir).Path
 
 foreach ($name in $palettes.Keys) {
-    $cells = New-Cells $palettes[$name]
+    $entry = $palettes[$name]
+    $cells = if ($entry.ContainsKey('Base')) { New-Cells $palettes[$entry.Base] $entry.Live } else { New-Cells $entry }
     $pngs = foreach ($size in $sizes) { , (New-PngBytes $cells $size) }
     Write-Ico (Join-Path $OutDir $name) @($pngs) $sizes
     Write-Host "geschrieben: $(Join-Path $OutDir $name) ($($sizes -join '/') px)"
