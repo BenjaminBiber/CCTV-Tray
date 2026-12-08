@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CctvTray.App/CctvTray.App.csproj" />
+    <Project Path="src/CctvTray.Core/CctvTray.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CctvTray.Core.Tests/CctvTray.Core.Tests.csproj" />
+  </Folder>
+</Solution>
