@@ -26,14 +26,14 @@ description: "Task list for CCTV Tray – Retro-Überwachungsmonitor für HLS-We
 
 **Purpose**: Solution, Projekte, Abhängigkeiten, CI
 
-- [ ] T001 Create solution `CctvTray.slnx`, `Directory.Build.props` (Nullable enable, LangVersion latest, TreatWarningsAsErrors, ImplicitUsings) and `Directory.Packages.props` (Central Package Management: Microsoft.Web.WebView2, H.NotifyIcon.Wpf 2.4.x, CommunityToolkit.Mvvm, Microsoft.Extensions.Hosting, Serilog.Extensions.Logging, Serilog.Sinks.File, Velopack, xunit.v3, Microsoft.NET.Test.Sdk) in the repository root
-- [ ] T002 Create class library `src/CctvTray.Core/CctvTray.Core.csproj` (`net10.0`, keine UI-/Windows-Abhängigkeit) and add it to `CctvTray.slnx`
-- [ ] T003 Create WPF app `src/CctvTray.App/CctvTray.App.csproj` (`net10.0-windows`, `UseWPF`, `OutputType WinExe`, `AssemblyName CCTVTray`, `ApplicationManifest app.manifest`, `Web/wwwroot/**` als Content mit CopyToOutputDirectory, Projekt-Referenz auf Core) plus `src/CctvTray.App/app.manifest` (PerMonitorV2-DPI, supportedOS Windows 10/11)
-- [ ] T004 [P] Create xUnit v3 test project `tests/CctvTray.Core.Tests/CctvTray.Core.Tests.csproj` referencing Core and add it to `CctvTray.slnx`
+- [x] T001 Create solution `CctvTray.slnx`, `Directory.Build.props` (Nullable enable, LangVersion latest, TreatWarningsAsErrors, ImplicitUsings) and `Directory.Packages.props` (Central Package Management: Microsoft.Web.WebView2, H.NotifyIcon.Wpf 2.4.x, CommunityToolkit.Mvvm, Microsoft.Extensions.Hosting, Serilog.Extensions.Logging, Serilog.Sinks.File, Velopack, xunit.v3, Microsoft.NET.Test.Sdk) in the repository root
+- [x] T002 Create class library `src/CctvTray.Core/CctvTray.Core.csproj` (`net10.0`, keine UI-/Windows-Abhängigkeit) and add it to `CctvTray.slnx`
+- [x] T003 Create WPF app `src/CctvTray.App/CctvTray.App.csproj` (`net10.0-windows`, `UseWPF`, `OutputType WinExe`, `AssemblyName CCTVTray`, `ApplicationManifest app.manifest`, `Web/wwwroot/**` als Content mit CopyToOutputDirectory, Projekt-Referenz auf Core) plus `src/CctvTray.App/app.manifest` (PerMonitorV2-DPI, supportedOS Windows 10/11)
+- [x] T004 [P] Create xUnit v3 test project `tests/CctvTray.Core.Tests/CctvTray.Core.Tests.csproj` referencing Core and add it to `CctvTray.slnx`
 - [x] T005 [P] Vendor web assets: latest stable hls.js 1.x `hls.min.js` + `LICENSE-hls.js` + `VERSIONS.md` (Version, Quelle, SHA-256) in `src/CctvTray.App/Web/wwwroot/vendor/`; VT323 `VT323-Regular.ttf` (statt woff2, keine Konvertierungswerkzeuge nötig) + `OFL.txt` in `src/CctvTray.App/Web/wwwroot/fonts/` (research.md › R3, R13; nichts zur Laufzeit vom CDN)
-- [ ] T006 [P] Add `.editorconfig` (C#-Konventionen, 4 Spaces, UTF-8) and extend `.gitignore` (`publish/`, `Releases/`, `*.nupkg`) in the repository root
+- [x] T006 [P] Add `.editorconfig` (C#-Konventionen, 4 Spaces, UTF-8) and extend `.gitignore` (`publish/`, `Releases/`, `*.nupkg`) in the repository root
 - [x] T007 [P] Create retro tray and app icons (per `tools/make-icons.ps1`, deterministisch) (Überwachungskamera-Silhouette, 16/20/24/32/48/256 px, helle und dunkle Variante für den Tray) in `src/CctvTray.App/Assets/tray-light.ico`, `src/CctvTray.App/Assets/tray-dark.ico`, `src/CctvTray.App/Assets/app.ico`
-- [ ] T008 [P] Create CI workflow `.github/workflows/build.yml` (windows-latest; setup-dotnet 10.0.x; `dotnet build CctvTray.slnx -c Release`; `dotnet test CctvTray.slnx`; setup-node 24; `node --test src/CctvTray.App/Web/tests/`)
+- [x] T008 [P] Create CI workflow `.github/workflows/build.yml` (windows-latest; setup-dotnet 10.0.x; `dotnet build CctvTray.slnx -c Release`; `dotnet test CctvTray.slnx`; setup-node 24; `node --test "src/CctvTray.App/Web/tests/*.test.mjs"` – Node 24 akzeptiert keinen Ordner als Argument)
 
 ---
 

@@ -5,3 +5,6 @@ obj/
 *.user
 .vs/
 .idea/
+publish/
+Releases/
+*.nupkg
