@@ -1,0 +1,79 @@
+using System.IO;
+using CctvTray.App.Tray;
+using CctvTray.Core.Settings;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Serilog;
+using Velopack;
+
+namespace CctvTray.App;
+
+/// <summary>
+/// Einstiegspunkt: Velopack-Hook, Logging, Generic Host und WPF-Anwendung.
+/// </summary>
+public static class Program
+{
+    /// <summary>
+    /// Startet die Anwendung.
+    /// </summary>
+    /// <param name="args">Kommandozeilenargumente.</param>
+    /// <returns>Exit-Code des Prozesses.</returns>
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        VelopackApp.Build().Run();
+
+        var home = SettingsStore.ResolveHome();
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Debug()
+            .WriteTo.File(
+                Path.Combine(home, "logs", "cctvtray-.log"),
+                rollingInterval: RollingInterval.Day,
+                rollOnFileSizeLimit: true,
+                fileSizeLimitBytes: 1_048_576,
+                retainedFileCountLimit: 5,
+                outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
+            .CreateLogger();
+
+        try
+        {
+            var builder = Host.CreateApplicationBuilder(args);
+            builder.Logging.ClearProviders();
+            builder.Logging.AddSerilog(Log.Logger, dispose: false);
+            builder.Services.AddSingleton(_ => new SettingsStore());
+            builder.Services.AddSingleton<TrayIconService>();
+            builder.Services.AddSingleton<App>();
+
+            using var host = builder.Build();
+            var logger = host.Services.GetRequiredService<ILogger<App>>();
+            logger.LogInformation("CCTV Tray {Version} startet (Basisordner {Home})",
+                typeof(Program).Assembly.GetName().Version, home);
+
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+                logger.LogCritical(e.ExceptionObject as Exception, "Unbehandelte Ausnahme (Prozessende: {Terminating})", e.IsTerminating);
+            TaskScheduler.UnobservedTaskException += (_, e) =>
+            {
+                logger.LogError(e.Exception, "Unbeobachtete Task-Ausnahme");
+                e.SetObserved();
+            };
+
+            host.Start();
+            var app = host.Services.GetRequiredService<App>();
+            app.InitializeComponent();
+            var exitCode = app.Run();
+            host.StopAsync().GetAwaiter().GetResult();
+            logger.LogInformation("CCTV Tray beendet mit Exit-Code {ExitCode}", exitCode);
+            return exitCode;
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal(ex, "Start fehlgeschlagen");
+            return 1;
+        }
+        finally
+        {
+            Log.CloseAndFlush();
+        }
+    }
+}
