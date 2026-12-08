@@ -219,6 +219,27 @@ public sealed class FlyoutController : IDisposable
     /// </summary>
     public void Hide() => HideCore("Anforderung");
 
+#if DEBUG
+    /// <summary>Nur Debug (für <c>tools/screenshot.ps1</c>): speichert die Web-Oberfläche als PNG.</summary>
+    /// <param name="path">Zieldatei.</param>
+    public async Task CapturePngAsync(string path)
+    {
+        var core = _window?.WebView.CoreWebView2 ?? throw new InvalidOperationException("WebView ist nicht bereit.");
+        using var image = new System.IO.MemoryStream();
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, image).WaitAsync(TimeSpan.FromSeconds(10));
+        await System.IO.File.WriteAllBytesAsync(path, image.ToArray());
+    }
+
+    /// <summary>Nur Debug (für <c>tools/screenshot.ps1</c>): löst einen Tastendruck in der Web-Oberfläche aus.</summary>
+    /// <param name="key">Wert von <c>KeyboardEvent.key</c>, z. B. <c>1</c>.</param>
+    public async Task PressKeyAsync(string key)
+    {
+        var core = _window?.WebView.CoreWebView2 ?? throw new InvalidOperationException("WebView ist nicht bereit.");
+        var json = System.Text.Json.JsonSerializer.Serialize(key);
+        await core.ExecuteScriptAsync($"document.dispatchEvent(new KeyboardEvent('keydown', {{ key: {json} }}))");
+    }
+#endif
+
     /// <inheritdoc />
     public void Dispose()
     {
