@@ -1,0 +1,6 @@
+graphify-out/
+bin/
+obj/
+*.user
+.vs/
+.idea/
