@@ -64,6 +64,10 @@ public sealed partial class StreamSession : IAsyncDisposable
     /// <summary>Frist bis zum ersten Segment, danach gilt der Start als gescheitert.</summary>
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromSeconds(10);
 
+    /// <summary>Übergibt dem laufenden Server einen neuen Token; ohne laufende Sendung ohne Wirkung.</summary>
+    /// <param name="token">Neuer Token.</param>
+    public void ChangeToken(string token) => _server?.ChangeToken(token);
+
     /// <summary>Löscht verwaiste Arbeitsordner früherer Läufe (beim App-Start, wenn noch keine Sitzung läuft).</summary>
     /// <param name="workRoot">Elternordner der Arbeitsordner.</param>
     /// <returns>Anzahl der gelöschten Ordner.</returns>

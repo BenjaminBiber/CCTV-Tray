@@ -43,6 +43,7 @@ public partial class App : Application
     private bool _hotkeyConflictNotified;
     private SettingsWindow? _settingsWindow;
     private AboutWindow? _aboutWindow;
+    private StreamWindow? _streamWindow;
 #if DEBUG
     private bool _devReopen;
     private readonly HashSet<string> _devReopened = [];
@@ -99,6 +100,7 @@ public partial class App : Application
         menu.OpenRequested += (_, _) => _flyout.Show();
         menu.CamerasRequested += (_, _) => OpenCameras();
         menu.AppearanceChanged += (_, appearance) => SaveAppearance(appearance);
+        menu.StreamRequested += (_, _) => OpenStream();
         menu.SettingsRequested += (_, _) => OpenSettings();
         menu.AutostartToggled += (_, enabled) => SetAutostart(enabled);
         menu.OpenConfigRequested += (_, _) => OpenConfigFile();
@@ -176,6 +178,12 @@ public partial class App : Application
         }
 
         _devReopen = e.Args.Contains("--dev-reopen");
+
+        if (e.Args.Contains("--dev-stream-dialog"))
+        {
+            // Für tools/verify-stream-dialog.ps1: „Meine Kamera streamen…“ ohne Tray-Rechtsklick öffnen.
+            Dispatcher.BeginInvoke(OpenStream, DispatcherPriority.ApplicationIdle);
+        }
 
         if (e.Args.Contains("--dev-about"))
         {
@@ -552,6 +560,35 @@ public partial class App : Application
         _settingsWindow.Show();
         _settingsWindow.Activate();
         _logger.LogInformation("Dialog Einstellungen geöffnet");
+    }
+
+    private void OpenStream()
+    {
+        if (_streamWindow is not null)
+        {
+            _streamWindow.Activate();
+            return;
+        }
+
+        _flyout.Hide();
+        _streamWindow = new StreamWindow(
+            new StreamViewModel(
+                _settings,
+                _services.GetRequiredService<StreamSessionService>(),
+                _services.GetRequiredService<DeviceCatalog>(),
+                action => Dispatcher.BeginInvoke(action)),
+            _services.GetRequiredService<WebViewHost>(),
+            _services.GetRequiredService<StreamProxyHandler>().Whitelist,
+            _settings.Current,
+            _services.GetRequiredService<ILogger<StreamWindow>>());
+        _streamWindow.Closed += (_, _) =>
+        {
+            _streamWindow = null;
+            OnDialogClosed("Meine Kamera streamen", OpenStream);
+        };
+        _streamWindow.Show();
+        _streamWindow.Activate();
+        _logger.LogInformation("Dialog Meine Kamera streamen geöffnet");
     }
 
     private void OpenCameras()
