@@ -29,6 +29,12 @@ export function hlsConfig(Hls, toProxy) {
     lowLatencyMode: false,
     capLevelToPlayerSize: true,
     maxBufferLength: 10,
+    // Speicher begrenzen (Standard: Rückpuffer unbegrenzt, bis 60 MB Vorpuffer je Stream).
+    maxMaxBufferLength: 20,
+    maxBufferSize: 20 * 1000 * 1000,
+    backBufferLength: 10,
+    // Kein Worker je Kachel: spart Speicher im Renderer; die CPU-Reserve reicht (tools/measure.ps1).
+    enableWorker: false,
     liveSyncDurationCount: 3,
     loader: originalUrlLoader(Hls.DefaultConfig.loader),
     xhrSetup: (xhr, url) => xhr.open('GET', toProxy(url), true),
