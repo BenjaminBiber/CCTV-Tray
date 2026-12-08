@@ -7,6 +7,12 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-08
+
+### Changed
+
+- Update-Test: Release ohne funktionale Änderung, an dem die automatische Aktualisierung von 0.1.0 auf 0.1.1 geprüft wird.
+
 ## [0.1.0] - 2026-12-08
 
 Erstes öffentliches Release.
