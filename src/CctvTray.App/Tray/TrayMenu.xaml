@@ -5,12 +5,25 @@
     <MenuItem x:Name="OpenItem" Header="Monitor öffnen" FontWeight="Bold" Click="OnOpen" />
     <Separator />
     <MenuItem x:Name="CamerasItem" Header="Kameras verwalten…" Click="OnCameras" />
+    <MenuItem x:Name="AppearanceItem" Header="Darstellung">
+        <MenuItem Header="Farb-Look">
+            <MenuItem x:Name="LookOriginalItem" Header="Original" IsCheckable="True" Tag="Original" Click="OnLook" />
+            <MenuItem x:Name="LookBlackWhiteItem" Header="Schwarz-Weiß" IsCheckable="True" Tag="BlackWhite" Click="OnLook" />
+            <MenuItem x:Name="LookPhosphorGreenItem" Header="Grünstich (Phosphor)" IsCheckable="True" Tag="PhosphorGreen" Click="OnLook" />
+        </MenuItem>
+        <Separator />
+        <MenuItem x:Name="OsdItem" Header="OSD" IsCheckable="True" Click="OnEffect" />
+        <MenuItem x:Name="ScanlinesItem" Header="Scanlines" IsCheckable="True" Click="OnEffect" />
+        <MenuItem x:Name="CurvatureItem" Header="Wölbung &amp; Vignette" IsCheckable="True" Click="OnEffect" />
+        <MenuItem x:Name="FlickerItem" Header="Flimmern" IsCheckable="True" Click="OnEffect" />
+        <MenuItem x:Name="SwitchGlitchItem" Header="Bildstörung beim Umschalten" IsCheckable="True" Click="OnEffect" />
+    </MenuItem>
     <MenuItem x:Name="SettingsItem" Header="Einstellungen…" Click="OnSettings" />
     <MenuItem x:Name="AutostartItem" Header="Autostart mit Windows" IsCheckable="True" Click="OnAutostart" />
     <Separator />
     <MenuItem x:Name="OpenConfigItem" Header="Konfiguration öffnen" Click="OnOpenConfig" />
     <MenuItem x:Name="ReloadConfigItem" Header="Konfiguration neu laden" Click="OnReloadConfig" />
-    <MenuItem x:Name="UpdatesItem" Header="Nach Updates suchen" IsEnabled="False" />
+    <MenuItem x:Name="UpdatesItem" Header="Nach Updates suchen" Click="OnUpdates" />
     <MenuItem x:Name="AboutItem" Header="Über CCTV Tray" Click="OnAbout" />
     <Separator />
     <MenuItem x:Name="ExitItem" Header="Beenden" Click="OnExit" />

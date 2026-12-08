@@ -59,14 +59,21 @@
   display: block;
 }
 
-.osd-audio {
+.osd-status {
   position: absolute;
   bottom: 5cqh;
   right: 3.5cqw;
+  display: flex;
+  gap: 1.5em;
+}
+
+.osd-audio,
+.osd-seq {
   display: none;
 }
 
-.tile.audio-on .osd-audio {
+.tile.audio-on .osd-audio,
+.tile.seq-on .osd-seq {
   display: block;
 }
 

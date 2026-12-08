@@ -8,6 +8,7 @@ import { sharedNoise } from './noise.js';
 import { createTile } from './tile.js';
 import { initialView, reduceView } from './view-state.js';
 import { createContextMenu, menuItems } from './context-menu.js';
+import { createSequencer } from './sequencer.js';
 
 const Hls = globalThis.Hls;
 const noise = sharedNoise();
@@ -16,6 +17,7 @@ const grid = document.getElementById('grid');
 const empty = document.getElementById('empty');
 const bezel = document.getElementById('bezel');
 const audioButton = document.getElementById('audio');
+const seqButton = document.getElementById('seq');
 
 const BEZEL_IDLE_MS = 3000;
 const GLITCH_MS = 300;
@@ -72,6 +74,16 @@ function channels() {
   return [...tiles.keys()];
 }
 
+// Der Sequencer schaltet nur, solange das Flyout sichtbar ist; die Schritte laufen als `advance` durch den Reducer.
+const sequencer = createSequencer({
+  intervalSeconds: () => playback.sequencerSeconds,
+  getChannels: channels,
+  getStates: () => new Map([...tiles].map(([channel, tile]) => [channel, tile.state])),
+  getCurrent: () => view.focusedChannel,
+  paused: () => !visible,
+  onAdvance: (channel) => viewEvent({ type: 'advance', channel }),
+});
+
 function renderView() {
   const single = view.mode === 'single';
   grid.classList.toggle('single', single);
@@ -80,8 +92,12 @@ function renderView() {
     const focused = single && channel === view.focusedChannel;
     tile.element.classList.toggle('focused', focused);
     tile.setAudio(focused && view.audioOn);
+    tile.setSequencer(focused && view.sequencer);
   }
   audioButton.setAttribute('aria-pressed', String(view.audioOn));
+  seqButton.setAttribute('aria-pressed', String(view.sequencer));
+  if (view.sequencer) sequencer.start();
+  else sequencer.stop();
 }
 
 function glitch() {
@@ -106,7 +122,11 @@ function viewEvent(event) {
   if (switched) {
     viewEnteredAt = performance.now();
     glitch();
-    send('log', { level: 'info', message: `monitor: view ${view.mode}${view.mode === 'single' ? ` ${view.focusedChannel}` : ''}` });
+    const channel = view.mode === 'single' ? ` channel=${view.focusedChannel}` : '';
+    send('log', { level: 'info', message: `monitor: view ${view.mode}${channel}${view.sequencer ? ' (sequencer)' : ''}` });
+  }
+  if (view.sequencer !== previous.sequencer) {
+    send('log', { level: 'info', message: `monitor: sequencer ${view.sequencer ? 'on' : 'off'}` });
   }
   if (view.audioOn !== previous.audioOn) {
     send('log', { level: 'info', message: `monitor: audio ${view.audioOn ? 'on' : 'off'}` });
@@ -157,9 +177,12 @@ function applyConfig(message) {
   tiles = next;
   view = reduceView(view, { type: 'channels', channels: channels() });
   renderGrid();
+  // Ein geändertes Intervall gilt ab sofort.
+  if (sequencer.running) sequencer.restart();
   send('log', {
     level: 'info',
-    message: `monitor: config ${cameras.length} Kameras (neu ${add.length}, behalten ${keep.length}, entfernt ${remove.length})`,
+    message: `monitor: config ${cameras.length} Kameras (neu ${add.length}, behalten ${keep.length}, entfernt ${remove.length}), `
+      + `Darstellung ${[...document.body.classList].filter((name) => name.startsWith('fx-') || name.startsWith('look-')).join(' ')}`,
   });
 }
 
@@ -231,6 +254,7 @@ on('pin.state', (message) => {
 });
 document.getElementById('settings').addEventListener('click', () => send('settings.open'));
 audioButton.addEventListener('click', () => viewEvent({ type: 'toggleAudio' }));
+seqButton.addEventListener('click', () => viewEvent({ type: 'toggleSequencer' }));
 
 document.addEventListener('keydown', (event) => {
   if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
@@ -248,8 +272,10 @@ document.addEventListener('keydown', (event) => {
     viewEvent({ type: 'enter' });
   } else if (event.key === 'm' || event.key === 'M') {
     viewEvent({ type: 'toggleAudio' });
+  } else if (event.key === 's' || event.key === 'S') {
+    viewEvent({ type: 'toggleSequencer' });
   } else {
-    // S (Sequencer) und P (Snapshot) folgen mit eigenen Tickets.
+    // P (Snapshot) folgt mit einem eigenen Ticket.
     return;
   }
   event.preventDefault();

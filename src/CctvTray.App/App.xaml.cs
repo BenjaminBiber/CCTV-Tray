@@ -4,6 +4,7 @@ using CctvTray.App.Dialogs;
 using CctvTray.App.Flyout;
 using CctvTray.App.Platform;
 using CctvTray.App.Tray;
+using CctvTray.App.Updates;
 using CctvTray.Core.Playback;
 using CctvTray.Core.Settings;
 using CctvTray.App.Web;
@@ -34,6 +35,7 @@ public partial class App : Application
     private readonly HotkeyService _hotkeys;
     private readonly AutostartService _autostart;
     private readonly SingleInstance _singleInstance;
+    private readonly UpdateService _updates;
     private readonly LiveCounter _live = new();
     private bool _hotkeyRegistered;
     private bool _hotkeyConflictNotified;
@@ -52,6 +54,7 @@ public partial class App : Application
     /// <param name="hotkeys">Globaler Hotkey.</param>
     /// <param name="autostart">Autostart-Eintrag in der Registry.</param>
     /// <param name="singleInstance">Sperre der ersten Instanz, über die weitere Starts <c>show</c> schicken.</param>
+    /// <param name="updates">Velopack-Updates.</param>
     /// <param name="services">Dienste für später erzeugte Fenster und Prüfungen.</param>
     public App(
         ILogger<App> logger,
@@ -62,11 +65,13 @@ public partial class App : Application
         HotkeyService hotkeys,
         AutostartService autostart,
         SingleInstance singleInstance,
+        UpdateService updates,
         IServiceProvider services)
     {
         _hotkeys = hotkeys;
         _autostart = autostart;
         _singleInstance = singleInstance;
+        _updates = updates;
         _logger = logger;
         _tray = tray;
         _flyout = flyout;
@@ -84,13 +89,15 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        var menu = new TrayMenu(() => _autostart.IsEnabled);
+        var menu = new TrayMenu(() => _autostart.IsEnabled, () => _settings.Current.Appearance);
         menu.OpenRequested += (_, _) => _flyout.Show();
         menu.CamerasRequested += (_, _) => OpenCameras();
+        menu.AppearanceChanged += (_, appearance) => SaveAppearance(appearance);
         menu.SettingsRequested += (_, _) => OpenSettings();
         menu.AutostartToggled += (_, enabled) => SetAutostart(enabled);
         menu.OpenConfigRequested += (_, _) => OpenConfigFile();
         menu.ReloadConfigRequested += (_, _) => ReloadConfig();
+        menu.UpdatesRequested += (_, _) => _ = _updates.CheckAsync(manual: true);
         menu.AboutRequested += (_, _) => OpenAbout();
         menu.ExitRequested += (_, _) => Shutdown(0);
         _logger.LogInformation("Kontextmenü: {Items}", string.Join(" | ", menu.Headers));
@@ -119,6 +126,7 @@ public partial class App : Application
 
         LoadConfig(notifyOnSuccess: false);
         _powerEvents.Start();
+        _ = _updates.CheckOnStartupAsync();
 
         if (e.Args.Contains(ShowArgument))
         {
@@ -271,6 +279,22 @@ public partial class App : Application
     }
 
     private void UpdateToolTip() => _tray.SetToolTip(_live.ToolTip(_settings.Current.Cameras.Count));
+
+    private void SaveAppearance(AppearanceSettings appearance)
+    {
+        try
+        {
+            // Save löst Changed aus; das Flyout schickt daraufhin die neue config an die Seite.
+            _settings.Save(_settings.Current with { Appearance = appearance });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(ex, "Darstellung konnte nicht gespeichert werden");
+            _tray.ShowNotification("Darstellung", ex is InvalidOperationException
+                ? ex.Message
+                : "Die Darstellung konnte nicht gespeichert werden.");
+        }
+    }
 
     private void SetAutostart(bool enabled)
     {
