@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using CctvTray.Core.Motion;
 using CctvTray.Core.Playback;
+using Microsoft.Extensions.Time.Testing;
 
 namespace CctvTray.Core.Tests.Playback;
 
@@ -257,6 +259,65 @@ public class StreamProxyTests
 
         Assert.Equal(200, third.StatusCode);
         Assert.Equal(2, server.Redirects);
+    }
+
+    [Fact]
+    public async Task CachedSegmentIsServedWithoutUpstreamRequest()
+    {
+        var segment = new Uri("https://hofkamera.weidezaun.net/hls/cam1/seg_7.ts?sid=1");
+        var (proxy, handler, cache) = CreateWithCache();
+        cache.Put(segment, new byte[] { 1, 2, 3 }, "video/mp2t");
+        var token = TestContext.Current.CancellationToken;
+
+        var response = await proxy.SendAsync("GET", ProxyUrl.ToProxy(segment), NoHeaders, token);
+
+        Assert.Equal(200, response.StatusCode);
+        Assert.True(response.FromCache);
+        Assert.Contains(response.Headers, h => h.Key == "Content-Type" && h.Value == "video/mp2t");
+        Assert.Contains(response.Headers, h => h.Key == "Content-Length" && h.Value == "3");
+        Assert.Contains(response.Headers, h => h.Key == "Access-Control-Allow-Origin" && h.Value == StreamProxy.AppOrigin);
+        var body = new MemoryStream();
+        await response.Content!.CopyToAsync(body, token);
+        Assert.Equal(new byte[] { 1, 2, 3 }, body.ToArray());
+        Assert.Empty(handler.Requests);
+        Assert.Equal(1, proxy.CacheHits);
+    }
+
+    [Fact]
+    public async Task PlaylistsRangeHeadAndBypassAreNeverServedFromCache()
+    {
+        var segment = new Uri("https://hofkamera.weidezaun.net/hls/cam1/seg_7.ts");
+        var (proxy, handler, cache) = CreateWithCache();
+        cache.Put(Cam1, new byte[] { 1 }, "application/vnd.apple.mpegurl");
+        cache.Put(segment, new byte[] { 1 }, "video/mp2t");
+        var token = TestContext.Current.CancellationToken;
+
+        Assert.False((await proxy.SendAsync("GET", ProxyUrl.ToProxy(Cam1), NoHeaders, token)).FromCache);
+        Assert.False((await proxy.SendAsync("HEAD", ProxyUrl.ToProxy(segment), NoHeaders, token)).FromCache);
+        Assert.False((await proxy.SendAsync("GET", ProxyUrl.ToProxy(segment), new Dictionary<string, string> { ["Range"] = "bytes=0-1" }, token)).FromCache);
+        Assert.False((await proxy.SendAsync("GET", ProxyUrl.ToProxy(segment), new Dictionary<string, string> { [StreamProxy.BypassCacheHeader] = "1" }, token)).FromCache);
+        Assert.Equal(4, handler.Requests.Count);
+        Assert.Equal(0, proxy.CacheHits);
+    }
+
+    [Fact]
+    public async Task CacheDoesNotBypassTheWhitelist()
+    {
+        var foreign = new Uri("https://example.com/seg.ts");
+        var (proxy, _, cache) = CreateWithCache();
+        cache.Put(foreign, new byte[] { 1 }, "video/mp2t");
+
+        var response = await proxy.SendAsync("GET", ProxyUrl.ToProxy(foreign), NoHeaders, TestContext.Current.CancellationToken);
+
+        Assert.Equal(403, response.StatusCode);
+    }
+
+    private static (StreamProxy Proxy, FakeUpstreamHandler Handler, SegmentCache Cache) CreateWithCache()
+    {
+        var handler = new FakeUpstreamHandler((_, _) => Task.FromResult(Ok("upstream")));
+        var cache = new SegmentCache(new FakeTimeProvider());
+        var proxy = new StreamProxy(Whitelist(Cam1), () => handler, StreamProxy.DefaultTimeout) { SegmentCache = cache };
+        return (proxy, handler, cache);
     }
 
     private static (StreamProxy Proxy, FakeUpstreamHandler Handler) Create(Func<HttpRequestMessage, HttpResponseMessage> respond)

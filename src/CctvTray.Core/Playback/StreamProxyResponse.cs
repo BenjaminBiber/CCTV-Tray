@@ -15,6 +15,9 @@ public sealed record StreamProxyResponse(
     Uri? Original,
     string? Error)
 {
+    /// <summary>Die Antwort stammt aus dem Segment-Cache (kein Upstream-Download).</summary>
+    public bool FromCache { get; init; }
+
     /// <summary>
     /// Header im Format für <c>CreateWebResourceResponse</c>: <c>Name: Wert</c>, getrennt durch CRLF.
     /// </summary>
