@@ -20,6 +20,7 @@ public sealed class TrayIconService : IDisposable
     private readonly ILogger<TrayIconService> _logger;
     private TaskbarIcon? _icon;
     private Action? _notificationClick;
+    private string _toolTip = "CCTV Tray";
 
     /// <summary>
     /// Erzeugt den Dienst; das Icon erscheint erst mit <see cref="Show"/>.
@@ -28,26 +29,21 @@ public sealed class TrayIconService : IDisposable
     public TrayIconService(ILogger<TrayIconService> logger)
     {
         _logger = logger;
-        var exit = new MenuItem { Header = "Beenden" };
-        exit.Click += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
-        ContextMenu = new ContextMenu();
-        ContextMenu.Items.Add(exit);
     }
 
     /// <summary>Linksklick auf das Tray-Icon.</summary>
     public event EventHandler? LeftClicked;
 
-    /// <summary>„Beenden“ im Kontextmenü gewählt.</summary>
-    public event EventHandler? ExitRequested;
-
-    /// <summary>Kontextmenü des Icons; weitere Einträge werden vor „Beenden“ eingefügt.</summary>
-    public ContextMenu ContextMenu { get; }
+    /// <summary>Kontextmenü des Icons.</summary>
+    public ContextMenu? ContextMenu { get; private set; }
 
     /// <summary>
     /// Erzeugt das Icon im Infobereich.
     /// </summary>
-    public void Show()
+    /// <param name="menu">Kontextmenü für den Rechtsklick.</param>
+    public void Show(ContextMenu menu)
     {
+        ContextMenu = menu;
         if (_icon is not null)
         {
             return;
@@ -55,7 +51,7 @@ public sealed class TrayIconService : IDisposable
 
         _icon = new TaskbarIcon
         {
-            ToolTipText = "CCTV Tray",
+            ToolTipText = _toolTip,
             ContextMenu = ContextMenu,
             NoLeftClickDelay = true,
         };
@@ -92,6 +88,13 @@ public sealed class TrayIconService : IDisposable
     /// <param name="text">Neuer Text.</param>
     public void SetToolTip(string text)
     {
+        if (_toolTip == text)
+        {
+            return;
+        }
+
+        _toolTip = text;
+        _logger.LogInformation("Tooltip: {ToolTip}", text);
         if (_icon is not null)
         {
             _icon.ToolTipText = text;

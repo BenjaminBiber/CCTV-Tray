@@ -77,6 +77,18 @@ public sealed class FlyoutController : IDisposable
     /// <summary>Das Flyout wurde gezeigt oder versteckt.</summary>
     public event EventHandler? VisibilityChanged;
 
+    /// <summary>Eine Kachel hat ihren Zustand gemeldet (<c>tile.state</c>).</summary>
+    public event EventHandler<TileStateMessage>? TileStateChanged;
+
+    /// <summary>Die Web-Oberfläche möchte den Einstellungsdialog (<c>settings.open</c>).</summary>
+    public event EventHandler? SettingsRequested;
+
+    /// <summary>Die Web-Oberfläche möchte die Kameraverwaltung (<c>cameras.manage</c>).</summary>
+    public event EventHandler? CamerasRequested;
+
+    /// <summary>Die Streams wurden nach dem Nachlauf gestoppt.</summary>
+    public event EventHandler? StreamsStopped;
+
     /// <summary>
     /// Tray-Klick: schließt ein offenes Flyout, öffnet ein geschlossenes – außer es wurde gerade eben
     /// durch eben diesen Klick deaktiviert (250-ms-Schutz).
@@ -242,6 +254,13 @@ public sealed class FlyoutController : IDisposable
                 _logger.LogInformation(
                     "tile.state channel={Channel} camera={Name} state={State} reason={Reason}",
                     tile.Channel, name, tile.State, tile.Reason ?? "");
+                TileStateChanged?.Invoke(this, tile);
+                break;
+            case SettingsOpenMessage:
+                SettingsRequested?.Invoke(this, EventArgs.Empty);
+                break;
+            case CamerasManageMessage:
+                CamerasRequested?.Invoke(this, EventArgs.Empty);
                 break;
         }
     }
@@ -292,6 +311,7 @@ public sealed class FlyoutController : IDisposable
 
         Send(new StreamsStopMessage());
         _proxy.ResetSessions();
+        StreamsStopped?.Invoke(this, EventArgs.Empty);
 
         await Task.Delay(SuspendDelay);
         var core = _window?.WebView.CoreWebView2;
