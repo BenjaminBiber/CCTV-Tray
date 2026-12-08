@@ -29,6 +29,17 @@ public class ConfigMessageFactoryTests
     }
 
     [Fact]
+    public void SendsAtMostNineCameras()
+    {
+        var settings = new AppSettings { Cameras = [.. Enumerable.Range(1, 11).Select(i => Camera($"c{i}"))] };
+
+        var message = ConfigMessageFactory.Create(settings);
+
+        Assert.Equal(9, message.Cameras.Count);
+        Assert.Equal("c9", message.Cameras[^1].Name);
+    }
+
+    [Fact]
     public void TakesAppearanceAndPlaybackFromSettings()
     {
         var settings = new AppSettings
