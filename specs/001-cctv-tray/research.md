@@ -293,7 +293,7 @@ Delta-Update. Beide wurden im Interview verworfen.
 - **hls.js**: aktuelle stabile 1.x-Version, als `hls.min.js` unter `Web/wwwroot/vendor/` eingecheckt (mit
   Version in `Web/wwwroot/vendor/VERSIONS.md`, Lizenz Apache-2.0) und nicht vom CDN geladen (Prinzip IV).
   Konfiguration: `lowLatencyMode:false`, `capLevelToPlayerSize:true` (kleinere Varianten im Raster,
-  Edge Case 4K), `maxBufferLength:10`, `liveSyncDurationCount:3`.
+  Edge Case 4K), `maxBufferLength:10`, `liveSyncDurationCount:3`; zur Speicherbegrenzung (T080) zusätzlich `backBufferLength:10`, `maxMaxBufferLength:20`, `maxBufferSize:20 MB`, `enableWorker:false`.
 
 ---
 

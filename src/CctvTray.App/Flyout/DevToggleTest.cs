@@ -9,7 +9,8 @@ namespace CctvTray.App.Flyout;
 /// Debug-Prüfung <c>--dev-toggle-test</c>: öffnet das Flyout per Code, schließt es nach 2 s, öffnet es
 /// nach 1 s wieder (innerhalb des Nachlaufs, also ohne neues <c>streams.start</c>), schließt es nach
 /// <c>--dev-toggle-hold=&lt;s&gt;</c> Sekunden (Standard 5) endgültig, wartet den Nachlauf samt Einfrieren
-/// ab und beendet die App. Jede Phase steht im Log (Präfix <c>toggle-test:</c>).
+/// (bzw. <c>--dev-toggle-after=&lt;s&gt;</c> Sekunden) ab und beendet die App. Mit <c>--dev-toggle-pin</c>
+/// wird das Flyout in Phase 3 angepinnt. Jede Phase steht im Log (Präfix <c>toggle-test:</c>).
 /// </summary>
 public sealed class DevToggleTest
 {
@@ -17,6 +18,10 @@ public sealed class DevToggleTest
     public const string Argument = "--dev-toggle-test";
 
     private const string HoldArgument = "--dev-toggle-hold=";
+
+    private const string AfterArgument = "--dev-toggle-after=";
+
+    private const string PinArgument = "--dev-toggle-pin";
 
     private readonly FlyoutController _flyout;
     private readonly SettingsStore _settings;
@@ -47,6 +52,10 @@ public sealed class DevToggleTest
             .DefaultIfEmpty(5)
             .First();
         var grace = _settings.Current.Playback.GraceSeconds;
+        var after = args.Where(a => a.StartsWith(AfterArgument, StringComparison.Ordinal))
+            .Select(a => int.TryParse(a[AfterArgument.Length..], out var s) ? s : grace + 5)
+            .DefaultIfEmpty(grace + 5)
+            .First();
         try
         {
             _logger.LogInformation("toggle-test: Phase 1 – öffnen");
@@ -59,11 +68,17 @@ public sealed class DevToggleTest
 
             _logger.LogInformation("toggle-test: Phase 3 – wieder öffnen innerhalb des Nachlaufs (sichtbar = {Visible})", _flyout.IsVisible);
             _flyout.Show();
+            if (args.Contains(PinArgument))
+            {
+                // Messläufe: Fokuswechsel am Desktop sollen das Flyout nicht schließen.
+                _flyout.TogglePin();
+            }
+
             await Task.Delay(TimeSpan.FromSeconds(hold));
 
             _logger.LogInformation("toggle-test: Phase 4 – schließen, Nachlauf {Grace} s abwarten (sichtbar = {Visible})", grace, _flyout.IsVisible);
             _flyout.Hide();
-            await Task.Delay(TimeSpan.FromSeconds(grace + 5));
+            await Task.Delay(TimeSpan.FromSeconds(after));
 
             _logger.LogInformation("toggle-test: Ende (sichtbar = {Visible})", _flyout.IsVisible);
             app.Shutdown(0);

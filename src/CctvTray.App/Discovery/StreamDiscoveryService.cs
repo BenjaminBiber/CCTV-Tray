@@ -183,7 +183,7 @@ public sealed class StreamDiscoveryService
 
         core.NewWindowRequested += (_, e) => e.Handled = true;
         core.DownloadStarting += (_, e) => e.Cancel = true;
-        core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+        core.LaunchingExternalUriScheme += (_, e) => e.Cancel = true;        core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
         core.ProcessFailed += (_, e) => _logger.LogWarning("Erkennung: WebView2-Prozess ausgefallen ({Kind})", e.ProcessFailedKind);
 
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);

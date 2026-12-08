@@ -19,6 +19,14 @@ test('hlsConfig: Werte aus research.md › R13', () => {
   assert.equal(config.liveSyncDurationCount, 3);
 });
 
+test('hlsConfig: Puffer begrenzt, damit vier Streams unter 300 MB bleiben (SC-002)', () => {
+  const config = hlsConfig({ DefaultConfig: { loader: FakeLoader } }, toProxy);
+  assert.equal(config.backBufferLength, 10);
+  assert.equal(config.maxMaxBufferLength, 20);
+  assert.equal(config.maxBufferSize, 20 * 1000 * 1000);
+  assert.equal(config.enableWorker, false);
+});
+
 test('xhrSetup öffnet die Proxy-Adresse', () => {
   const config = hlsConfig({ DefaultConfig: { loader: FakeLoader } }, toProxy);
   const calls = [];
