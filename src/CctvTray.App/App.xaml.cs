@@ -363,6 +363,7 @@ public partial class App : Application
             _services.GetRequiredService<WebViewHost>(),
             _services.GetRequiredService<StreamProxyHandler>().Whitelist,
             _settings,
+            _services.GetRequiredService<StreamDiscoveryService>(),
             _services.GetRequiredService<ILogger<CamerasWindow>>());
         _camerasWindow.Closed += (_, _) => _camerasWindow = null;
         _camerasWindow.Show();
