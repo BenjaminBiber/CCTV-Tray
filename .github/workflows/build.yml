@@ -22,7 +22,7 @@ jobs:
           node-version: 24
 
       - name: ffmpeg-Cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/AppData/Local/CCTVTray-dev/ffmpeg
           key: ffmpeg-${{ hashFiles('tools/fetch-ffmpeg.ps1') }}
