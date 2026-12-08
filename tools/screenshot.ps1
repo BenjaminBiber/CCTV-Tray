@@ -129,5 +129,30 @@ try {
     Capture $dlg 'discovery.png'
 } finally { StopApp $app }
 
+# --- Tray-Menü: die App rendert das Menü selbst (--dev-traymenu), übernommen wird die 100-%-Aufnahme ---
+$menuDir = Join-Path $cfg 'traymenu'
+$app = StartApp $cfg @('--dev-traymenu', "`"$menuDir`"")
+if (-not $app.WaitForExit(30000)) { StopApp $app; throw 'Tray-Menü-Aufnahme nicht fertig geworden' }
+Copy-Item (Join-Path $menuDir 'traymenu-100.png') (Join-Path $out 'traymenu.png')
+Write-Host "OK    traymenu.png"
+
+# --- Meine Kamera streamen: synthetische Testquelle von ffmpeg (--dev-stream-testsrc), keine echte Webcam ---
+$ffmpeg = Join-Path (Split-Path -Parent $exe) 'Tools/ffmpeg/ffmpeg.exe'
+if (-not (Test-Path $ffmpeg)) { throw "ffmpeg fehlt: $ffmpeg (zuerst tools/fetch-ffmpeg.ps1)" }
+$app = StartApp $cfg @('--dev-stream-dialog', '--dev-stream-testsrc')
+try {
+    $win = FindWindow $app.Id 'StreamWindow'
+    $toggle = Find $win 'ToggleButton'
+    $deadline = (Get-Date).AddSeconds(15)
+    while (-not $toggle.Current.IsEnabled -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    Click $toggle
+    $deadline = (Get-Date).AddSeconds(15)
+    while ($toggle.Current.Name -ne 'Senden stoppen' -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    Start-Sleep -Seconds 5   # Vorschau anlaufen lassen
+    Capture $win 'stream.png'
+    Click $toggle
+    Start-Sleep -Seconds 2
+} finally { StopApp $app }
+
 Remove-Item -Recurse -Force $cfg -ErrorAction SilentlyContinue
 Write-Host "Fertig: $out"
