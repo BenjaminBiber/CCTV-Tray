@@ -26,8 +26,10 @@ und Canvas-Snapshots wären „tainted“.
   weiterhin gegen die **Original**-URL auf, deshalb bleiben relative Segmentpfade korrekt.
 - Der Host bearbeitet diese Anfragen mit einem `HttpClient` **pro Kamera**
   (`SocketsHttpHandler`, eigener `CookieContainer`, `AllowAutoRedirect = true`, max. 5 Redirects)
-  und gibt Body, Status und `Content-Type` zurück. Die Antwort stammt dann vom selben Origin,
-  also keine CORS-Probleme und keine tainted Canvas.
+  und gibt Body, Status und `Content-Type` zurück. `proxy.cctv.invalid` ist zwar ein anderer
+  Origin als `app.cctv.invalid`, der Proxy setzt aber selbst `Access-Control-Allow-Origin:
+  https://app.cctv.invalid` (contracts/stream-proxy.md). Damit gibt es keine CORS-Probleme und
+  keine tainted Canvas.
 - Die Proxy-Host-Whitelist enthält nur Hosts aus der Kameraliste und die Hosts, auf die deren
   Weiterleitungen bzw. Playlists zeigen (Prinzip IV). Alles andere wird mit `403` beantwortet.
 
@@ -230,7 +232,7 @@ video.videoHeight)` auf eine Offscreen-`<canvas>` (ohne CSS-Filter, also das Roh
 mit `toBlob('image/png')` ein PNG und schickt es Base64-kodiert per `postMessage` an den Host. Der
 Host prüft die Größe (max. 20 MB), schreibt die Datei nach `<SnapshotFolder>\<Name>_<Zeitstempel>.png`
 (Dateiname in Core bereinigt, ungültige Zeichen → `_`) und bestätigt mit `snapshot.saved`.
-Möglich ist das, weil alle Medien über den Proxy vom selben Origin kommen (R1).
+Möglich ist das, weil alle Medien über den Proxy mit CORS-Freigabe für `app.cctv.invalid` kommen (R1).
 
 **Alternatives considered**: `CoreWebView2.CapturePreviewAsync` würde Effekte und OSD mit
 erfassen und nur die Bildschirmauflösung liefern, widerspricht also der Klärung. Verworfen.

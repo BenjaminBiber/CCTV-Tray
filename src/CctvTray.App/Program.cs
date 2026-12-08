@@ -1,5 +1,7 @@
 using System.IO;
 using CctvTray.App.Tray;
+using CctvTray.App.Web;
+using CctvTray.Core.Playback;
 using CctvTray.Core.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -43,6 +45,13 @@ public static class Program
             builder.Logging.AddSerilog(Log.Logger, dispose: false);
             builder.Services.AddSingleton(_ => new SettingsStore());
             builder.Services.AddSingleton<TrayIconService>();
+            builder.Services.AddSingleton<ProxyWhitelist>();
+            builder.Services.AddSingleton(sp => new StreamProxy(sp.GetRequiredService<ProxyWhitelist>()));
+            builder.Services.AddSingleton<StreamProxyHandler>();
+            builder.Services.AddSingleton<WebViewHost>();
+#if DEBUG
+            builder.Services.AddTransient<DevProxyCheck>();
+#endif
             builder.Services.AddSingleton<App>();
 
             using var host = builder.Build();
