@@ -4,12 +4,12 @@ import { appearanceClasses, applyAppearance } from '../wwwroot/js/appearance.js'
 
 test('Standard: alle Effekte an, Look original', () => {
   assert.deepEqual(appearanceClasses(),
-    ['fx-scanlines', 'fx-curvature', 'fx-flicker', 'fx-osd', 'fx-glitch', 'look-original']);
+    ['fx-scanlines', 'fx-curvature', 'fx-flicker', 'fx-osd', 'look-original']);
 });
 
 test('ausgeschaltete Effekte fehlen, Look aus colorLook', () => {
   const classes = appearanceClasses({
-    colorLook: 'phosphorGreen', osd: false, scanlines: false, curvature: true, flicker: false, switchGlitch: false,
+    colorLook: 'phosphorGreen', osd: false, scanlines: false, curvature: true, flicker: false,
   });
   assert.deepEqual(classes, ['fx-curvature', 'look-phosphorGreen']);
 });
@@ -29,5 +29,5 @@ test('applyAppearance ersetzt nur fx- und look-Klassen', () => {
   };
   applyAppearance(element, { colorLook: 'blackWhite', flicker: false });
   assert.deepEqual([...names].sort(),
-    ['fx-curvature', 'fx-glitch', 'fx-osd', 'fx-scanlines', 'look-blackWhite', 'view-grid']);
+    ['fx-curvature', 'fx-osd', 'fx-scanlines', 'look-blackWhite', 'view-grid']);
 });

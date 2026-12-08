@@ -8,6 +8,7 @@ CCTV Tray steht unter der [MIT-Lizenz](LICENSE). Es enthält bzw. verwendet die 
 |---|---|---|---|
 | [hls.js](https://github.com/video-dev/hls.js) | 1.7.4 | Apache License 2.0 | `src/CctvTray.App/Web/wwwroot/vendor/hls.min.js`, Lizenztext: [`LICENSE-hls.js`](src/CctvTray.App/Web/wwwroot/vendor/LICENSE-hls.js) |
 | [VT323](https://fonts.google.com/specimen/VT323) (Peter Hull) | – | SIL Open Font License 1.1 | `src/CctvTray.App/Web/wwwroot/fonts/VT323-Regular.ttf`, Lizenztext: [`OFL.txt`](src/CctvTray.App/Web/wwwroot/fonts/OFL.txt) |
+| [Material Icons](https://github.com/google/material-design-icons) (Google) | Commit `10ecc14` | Apache License 2.0 | `src/CctvTray.App/Web/wwwroot/fonts/MaterialIcons-Regular.ttf`, Lizenztext: [`LICENSE-MaterialIcons.txt`](src/CctvTray.App/Web/wwwroot/fonts/LICENSE-MaterialIcons.txt) |
 
 ## NuGet-Pakete
 
