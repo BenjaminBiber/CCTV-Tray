@@ -221,7 +221,14 @@ grid.addEventListener('contextmenu', (event) => {
   menu.open(event.clientX, event.clientY, channel, menuItems(view));
 });
 
-document.getElementById('pin').addEventListener('click', () => send('pin.toggle'));
+const pinButton = document.getElementById('pin');
+pinButton.addEventListener('click', () => send('pin.toggle'));
+on('pin.state', (message) => {
+  const pinned = message.pinned === true;
+  pinButton.setAttribute('aria-pressed', String(pinned));
+  pinButton.title = pinned ? 'Lösen' : 'Anheften';
+  pinButton.setAttribute('aria-label', pinButton.title);
+});
 document.getElementById('settings').addEventListener('click', () => send('settings.open'));
 audioButton.addEventListener('click', () => viewEvent({ type: 'toggleAudio' }));
 
