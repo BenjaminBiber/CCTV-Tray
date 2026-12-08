@@ -59,6 +59,22 @@
       },
       "default": {}
     },
+    "motion": {
+      "type": "object",
+      "description": "Bewegungserkennung global (specs/003-bewegungserkennung); optional, fehlende Felder haben Standardwerte",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "autoOpen": { "type": "boolean", "default": true },
+        "autoSwitch": { "type": "boolean", "default": true },
+        "quietSeconds": { "type": "integer", "minimum": 5, "maximum": 600, "default": 30 },
+        "interactionGraceSeconds": { "type": "integer", "minimum": 0, "maximum": 3600, "default": 60 },
+        "reopenCooldownSeconds": { "type": "integer", "minimum": 0, "maximum": 3600, "default": 120 },
+        "retentionDays": { "type": "integer", "minimum": 1, "maximum": 365, "default": 7 },
+        "maxStorageMb": { "type": "integer", "minimum": 10, "maximum": 100000, "default": 500 }
+      },
+      "default": {}
+    },
     "hotkey": {
       "type": "string",
       "description": "z. B. \"Ctrl+Alt+K\"; leerer String = kein Hotkey",
@@ -86,8 +102,36 @@
         "name": { "type": "string", "minLength": 1, "maxLength": 40 },
         "streamUrl": { "type": "string", "format": "uri", "pattern": "^https?://" },
         "enabled": { "type": "boolean", "default": true },
-        "sourcePageUrl": { "type": ["string", "null"], "format": "uri", "default": null }
+        "sourcePageUrl": { "type": ["string", "null"], "format": "uri", "default": null },
+        "motion": { "$ref": "#/$defs/cameraMotion" }
       }
+    },
+    "cameraMotion": {
+      "type": "object",
+      "description": "Bewegungserkennung je Kamera; optional, Standard aus",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "sensitivity": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 },
+        "ignoreZones": {
+          "type": "array",
+          "maxItems": 8,
+          "default": [],
+          "description": "relative Rechtecke; zusätzlich x + width ≤ 1 und y + height ≤ 1",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "y", "width", "height"],
+            "properties": {
+              "x": { "type": "number", "minimum": 0, "maximum": 1 },
+              "y": { "type": "number", "minimum": 0, "maximum": 1 },
+              "width": { "type": "number", "minimum": 0, "maximum": 1 },
+              "height": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          }
+        }
+      },
+      "default": {}
     }
   },
   "examples": [

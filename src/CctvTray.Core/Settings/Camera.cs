@@ -17,4 +17,7 @@ public sealed record Camera
 
     /// <summary>Seite, aus der die Kamera erkannt wurde (nur Info).</summary>
     public string? SourcePageUrl { get; set; }
+
+    /// <summary>Bewegungserkennung; fehlt der Abschnitt, gelten die Standardwerte (aus).</summary>
+    public CameraMotionSettings Motion { get; set; } = new();
 }
