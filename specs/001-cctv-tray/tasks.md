@@ -205,8 +205,8 @@ description: "Task list for CCTV Tray – Retro-Überwachungsmonitor für HLS-We
 
 **Independent Test**: quickstart.md V8.
 
-- [ ] T074 [P] [US5] `node --test` cases for the sequencer (Intervall nach data-model.md › PlaybackSettings.sequencerSeconds, überspringt `nosignal`, alle offline → bleibt stehen, Stopp bei manueller Wahl/Raster) in `src/CctvTray.App/Web/tests/sequencer.test.mjs`
-- [ ] T075 [US5] Implement sequencer (reiner Kern + Timer-Hülle) in `src/CctvTray.App/Web/wwwroot/js/sequencer.js` and integrate it in `src/CctvTray.App/Web/wwwroot/js/main.js`: Taste `S`, SEQ-Knopf aktivieren, OSD `SEQ`, data-model.md › ViewState.sequencer, Bildstörung beim Wechsel
+- [x] T074 [P] [US5] `node --test` cases for the sequencer (Intervall nach data-model.md › PlaybackSettings.sequencerSeconds, überspringt `nosignal`, alle offline → bleibt stehen, Stopp bei manueller Wahl/Raster) in `src/CctvTray.App/Web/tests/sequencer.test.mjs`
+- [x] T075 [US5] Implement sequencer (reiner Kern + Timer-Hülle) in `src/CctvTray.App/Web/wwwroot/js/sequencer.js` and integrate it in `src/CctvTray.App/Web/wwwroot/js/main.js`: Taste `S`, SEQ-Knopf aktivieren, OSD `SEQ`, data-model.md › ViewState.sequencer, Bildstörung beim Wechsel
 
 **Checkpoint**: V8 besteht.
 
