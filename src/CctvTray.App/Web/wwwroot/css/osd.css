@@ -59,6 +59,17 @@
   display: block;
 }
 
+.osd-audio {
+  position: absolute;
+  bottom: 5cqh;
+  right: 3.5cqw;
+  display: none;
+}
+
+.tile.audio-on .osd-audio {
+  display: block;
+}
+
 /* OSD abschaltbar über fx-osd; Statusmeldungen bleiben sichtbar. */
 body:not(.fx-osd) .osd {
   display: none;
