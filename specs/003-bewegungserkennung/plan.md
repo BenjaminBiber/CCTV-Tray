@@ -1,0 +1,131 @@
+# Implementation Plan: Bewegungserkennung
+
+**Spec**: [spec.md](spec.md) | **Date**: 2026-12-08
+
+## Summary
+
+Die Erkennung läuft **im Host**, nicht in der WebView. Nur dort läuft sie unabhängig davon, ob das
+Flyout sichtbar ist; eine versteckte WebView2 drosselt Timer und Video-Dekodierung. Pro überwachter Kamera:
+
+```text
+HlsSegmentFetcher ──TS-Segmente──▶ ffmpeg (stdin → 160×90 Grau, 2 fps → stdout) ──Frames──▶ MotionDetector
+      │ über StreamProxy (gleiche Cookies/Whitelist)                                          │
+      └─ hält die letzten Segmente für das Ereignisbild                                       ▼
+                                                     MotionMonitorService ─▶ MotionEventStore (JPEG + JSONL)
+                                                              │                ▲
+                                                              ├─▶ Bridge `motion.state` (Kachel-Markierung)
+                                                              └─▶ MotionViewPolicy ─▶ Flyout öffnen / umschalten / zurück
+```
+
+Bei offenem Flyout bedient ein kleiner gemeinsamer **Segment-Cache** die Proxy-Anfragen der WebView aus
+den Segmenten, die der Fetcher schon geladen hat. Eine überwachte, sichtbare Kamera wird so nicht doppelt
+geladen. Das gilt nur, wenn die WebView dieselbe Variante spielt; sonst lädt sie wie bisher selbst.
+
+## Technical Context
+
+- **Segment-Fetcher** (`HlsSegmentFetcher`, Core):
+  - Lädt die Playlist über `StreamProxy` (gleiche Cookies, Whitelist und Redirect-Logik wie die Wiedergabe).
+  - Bei einer Master-Playlist wählt er die Variante mit der kleinsten `BANDWIDTH` (FR-202).
+  - Er fragt die Media-Playlist im Takt `EXT-X-TARGETDURATION/2` ab, lädt neue Segmente genau einmal (Media-Sequence) und liefert sie als `ReadOnlyMemory<byte>` mit Sequenznummer und Dauer.
+  - Bei Lücken in der Sequenz meldet er `Discontinuity`.
+  - Fehler laufen über den vorhandenen Backoff von `StreamLifecycle`.
+  - Der Parser ist rein und mit Fixture-Playlists getestet.
+- **Dekodierung**: ein langlaufender ffmpeg-Prozess pro Kamera, im vorhandenen `JobObject`, Start/Stopp wie `FfmpegProcess`:
+
+  ```text
+  ffmpeg -hide_banner -loglevel error -nostats -hwaccel auto -f mpegts -i pipe:0 -an
+         -vf fps=2,scale=160:90:flags=area,format=gray -f rawvideo pipe:1
+  ```
+
+  - Der Fetcher schreibt die Segmente nacheinander nach stdin; jedes 14 400-Byte-Paket auf stdout ist ein Frame.
+  - Bei `Discontinuity` oder Stream-Neustart wird ffmpeg neu gestartet und der Detektor zurückgesetzt.
+  - Ohne ffmpeg (Debug-Build ohne `fetch-ffmpeg`) bleibt die Erkennung aus, mit einer einmaligen Meldung im Kameradialog.
+- **MotionDetector** (Core, rein, deterministisch):
+  - Eingabe: Grau-Frames 160×90.
+  - 3×3-Box-Blur, dann Differenz gegen ein laufendes Hintergrundmodell (exponentieller Mittelwert, α = 0,05; in Bewegungsphasen langsamer, α = 0,01).
+  - Pixel-Schwelle und Mindestfläche aus der Empfindlichkeit 1–10 (linear zwischen Niedrig: Δ ≥ 40 / ≥ 3 % und Hoch: Δ ≥ 12 / ≥ 0,2 %; Standard 5 ≈ Δ 25 / 0,8 %).
+  - Die Maske aus den Ignorier-Zonen wird auf das 160×90-Raster gerundet.
+  - Ab > 60 % geänderter Fläche gilt das Bild als Lichtwechsel: Modell neu aufbauen, 3 s Sperre.
+  - `MotionStarted` nach 2 Frames über der Schwelle, `MotionEnded` nach 5 s darunter.
+  - Ausgabe pro Frame: `Active`, `Fraction`, `BoundingBox` (relativ).
+  - Aufwärmphase von 3 s nach Start oder Reset.
+- **Ereignisbild**: Bei `MotionStarted` dekodiert ein kurzer ffmpeg-Aufruf das Segment, in dem die Bewegung begann (der Fetcher hält die letzten 3 Segmente), an der passenden Stelle zu einem JPEG:
+  - volle Auflösung, `-q:v 3`;
+  - dazu ein Vorschaubild von 320 px Breite.
+  - Es ist das Rohbild ohne Effekte (FR-210).
+- **MotionEventStore** (Core-Logik, Dateizugriff abstrahiert):
+  - Ordner `Bilder\CCTV Tray\Bewegung\` bzw. `<CCTVTRAY_HOME>\Bewegung\`.
+  - Index `events.jsonl`: eine Zeile pro Ereignis, das Ende wird als zweite Zeile mit gleicher `id` nachgetragen; beim Laden zusammengeführt.
+  - Bilder unter `yyyy-MM-dd\<Kamera>_<HHmmss>.jpg` bzw. `_thumb.jpg`.
+  - Aufräumen nach `retentionDays`/`maxStorageMb` beim Start und stündlich, älteste zuerst.
+  - Ein kaputter Index wird als `.bak` beiseitegelegt.
+- **MotionViewPolicy** (Core, reiner Zustandsautomat mit `TimeProvider`):
+  - Eingaben: `MotionStarted/Ended(camera)`, `UserInteraction`, `FlyoutShown/Hidden(byUser)`, `Pinned`, `FullscreenBusy`, Einstellungen.
+  - Ausgaben: `ShowFlyoutNoActivate(camera)`, `SwitchToSingle(camera)`, `RestorePrevious`, `HideFlyout`.
+  - Regeln nach spec US1/US2:
+    - 60 s Bedienpause, 30 s Ruhe;
+    - mindestens 5 s Verweildauer vor einem Wechsel zu einer anderen Kamera;
+    - 120 s Abklingzeit nach dem automatischen Schließen;
+    - „vorheriger Zustand“ heißt Raster/Einzelansicht/Kamera bzw. geschlossen.
+- **UI-Anbindung**:
+  - Bridge host→web `motion.state` `{ v:1, type, cameraId, active, box }`. Die Kachel bekommt die Klasse `motion` (roter Rahmen, blinkendes OSD-`MOTION`, `prefers-reduced-motion` beachtet).
+  - web→host `user.interaction` (gedrosselt, höchstens 1 pro Sekunde) für die Bedienpause.
+  - Umschalten über die vorhandene View-Logik (`view-state.js`), neue Ereignisse `motion-select`/`motion-restore`.
+- **Flyout ohne Fokus**: `ShowActivated = false` bzw. `SW_SHOWNOACTIVATE`; prüfen, dass `GetForegroundWindow` unverändert bleibt (SC-204).
+- **Vollbild-Sperre**: `SHQueryUserNotificationState`. Bei `QUNS_BUSY`, `QUNS_RUNNING_D3D_FULL_SCREEN`, `QUNS_PRESENTATION_MODE` oder `QUNS_QUIET_TIME` wird nicht geöffnet.
+- **Standby**: vorhandene `PowerEvents`. Bei Suspend alle Monitore stoppen, nach Resume neu starten.
+
+## Settings (`settings.json`, schemaVersion bleibt 2)
+
+```json
+"motion": {
+  "enabled": true, "autoOpen": true, "autoSwitch": true,
+  "quietSeconds": 30, "interactionGraceSeconds": 60, "reopenCooldownSeconds": 120,
+  "retentionDays": 7, "maxStorageMb": 500
+},
+"cameras": [ { "...": "...", "motion": { "enabled": false, "sensitivity": 5, "ignoreZones": [ { "x": 0.0, "y": 0.0, "width": 0.3, "height": 0.08 } ] } } ]
+```
+
+Beide Abschnitte sind optional und haben Standardwerte, daher gibt es keine neue Migration. Dokumentiert in
+`specs/001-cctv-tray/contracts/settings.schema.json` und `data-model.md`.
+
+## Project Structure (neu)
+
+```text
+src/CctvTray.Core/Motion/
+  HlsPlaylistParser.cs, HlsSegment.cs, HlsSegmentFetcher.cs, SegmentCache.cs
+  MotionDetector.cs, MotionFrameResult.cs, SensitivityProfile.cs, ZoneMask.cs
+  MotionEvent.cs, MotionEventStore.cs, MotionRetention.cs
+  MotionViewPolicy.cs, MotionViewCommand.cs
+src/CctvTray.Core/Settings/MotionSettings.cs, CameraMotionSettings.cs, IgnoreZone.cs
+src/CctvTray.App/Motion/
+  MotionDecoderProcess.cs, MotionFrameGrabber.cs, MotionMonitorService.cs, FullscreenGuard.cs
+src/CctvTray.App/Dialogs/MotionEventsWindow.xaml(.cs) + ViewModel, ZoneEditorWindow.xaml(.cs) + ViewModel
+src/CctvTray.App/Web/wwwroot/js/motion.js (+ tests/motion.test.mjs)
+tools/make-motion-clips.ps1, tools/verify-motion.ps1
+tests/CctvTray.Core.Tests/Motion/*
+```
+
+## Prüfclips (für Tests und SC-201)
+
+`tools/make-motion-clips.ps1` erzeugt mit dem gebündelten ffmpeg kurze, synthetische HLS-Clips nach
+`artifacts/motion-clips/`. Sie sind nicht im Repo; das Skript ist deterministisch.
+
+- `still-noise`: Standbild mit `noise=alls=12:allf=t`
+- `light-ramp`: Standbild mit Helligkeitsrampe
+- `moving-box`: Standbild mit bewegtem Rechteck, 3 % Fläche
+- `small-box`: bewegtes Rechteck, 1 % Fläche
+- `zone-only`: Bewegung nur oben links
+- `two-phases`: 10 s Ruhe, 5 s Bewegung, 40 s Ruhe
+
+xUnit-Tests für den Detektor nutzen in C# erzeugte Frames, also kein ffmpeg in `dotnet test`. Die Clips
+prüfen den Weg über ffmpeg und den Fetcher Ende-zu-Ende: ausgeliefert über einen lokalen Testserver, z. B.
+den `StreamHttpServer` aus specs/002 im Debug-Modus `--dev-serve-folder`.
+
+## Constitution Check
+
+- **I**: Markierung im Retro-Stil (OSD `MOTION`); Ereignisbilder sind Rohbilder. ✅
+- **II Ressourcen**: Abweichung, siehe Constitution v1.2.0. Im Hintergrund laufen nur Kameras, die der Nutzer ausdrücklich überwacht, mit niedrigster Variante, 2 fps Analyse, Hardware-Dekodierung und gemeinsamem Segment-Cache. Der globale Schalter beendet alles. ✅ (nach Amendment)
+- **III**: Jede Kamera hat einen eigenen Monitor mit eigener Fehlerbehandlung; Ausfälle erzeugen keine Ereignisse. ✅
+- **IV**: Ereignisse bleiben lokal; keine neuen Netzziele. ✅
+- **V**: Bilddifferenz statt Objekterkennung; vorhandenes ffmpeg wird wiederverwendet. ✅

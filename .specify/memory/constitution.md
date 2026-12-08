@@ -1,9 +1,9 @@
 <!--
 Sync Impact Report
-- Version: 1.0.0 → 1.1.0
-- Geändert: Prinzip IV (eigener Stream im LAN als ausdrückliche Ausnahme für einen offenen Port),
-  Technische Rahmenbedingungen (gebündeltes ffmpeg, Kestrel, Material Icons lokal)
-- Anlass: specs/002-eigener-stream
+- Version: 1.1.0 → 1.2.0
+- Geändert: Prinzip II (Hintergrund-Analyse für Kameras mit Bewegungserkennung als ausdrückliche Ausnahme)
+- Anlass: specs/003-bewegungserkennung
+- Vorher 1.1.0: Prinzip IV (eigener Stream im LAN), ffmpeg, Kestrel, Material Icons (specs/002-eigener-stream)
 - Templates: keine Änderung nötig
 - Offene TODOs: keine
 -->
@@ -22,6 +22,10 @@ Streams laufen nur, wenn sie zu sehen sind, plus einer einstellbaren Nachlaufzei
 Ist das Flyout zu und die Nachlaufzeit vorbei, verbraucht die App keine Netzwerkbandbreite für
 Videos und praktisch keine CPU. Effekte werden auf der GPU gerendert (CSS/Canvas/WebGL), nie pro
 Pixel auf der CPU.
+Ausnahme: Kameras, für die der Nutzer die Bewegungserkennung ausdrücklich einschaltet, werden auch
+im Hintergrund gelesen – mit der kleinsten angebotenen Variante, höchstens 2 Analysebildern pro
+Sekunde in geringer Auflösung und Hardware-Dekodierung, wenn verfügbar. Ein globaler Schalter
+beendet das sofort.
 
 ### III. Fehlertolerant gegenüber Streams
 Ein defekter, langsamer oder offline gehender Stream bringt weder die App noch andere Kacheln
@@ -71,4 +75,4 @@ muss das dort begründen. Änderungen an der Constitution werden versioniert (Se
 Prinzip entfernt oder grundlegend geändert, MINOR = Prinzip oder Abschnitt hinzugefügt,
 PATCH = Klarstellung).
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-08 | **Last Amended**: 2026-12-08
+**Version**: 1.2.0 | **Ratified**: 2026-12-08 | **Last Amended**: 2026-12-08
