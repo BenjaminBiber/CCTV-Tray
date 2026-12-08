@@ -12,6 +12,7 @@ namespace CctvTray.Core.Bridge;
 [JsonDerivedType(typeof(PinToggleMessage), "pin.toggle")]
 [JsonDerivedType(typeof(SettingsOpenMessage), "settings.open")]
 [JsonDerivedType(typeof(CamerasManageMessage), "cameras.manage")]
+[JsonDerivedType(typeof(FlyoutCloseMessage), "flyout.close")]
 [JsonDerivedType(typeof(LogMessage), "log")]
 public abstract record WebMessage
 {

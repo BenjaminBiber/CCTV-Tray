@@ -67,6 +67,7 @@ public class BridgeProtocolTests
         AssertParsed<PinToggleMessage>("""{"v":1,"type":"pin.toggle"}""", _ => { });
         AssertParsed<SettingsOpenMessage>("""{"v":1,"type":"settings.open"}""", _ => { });
         AssertParsed<CamerasManageMessage>("""{"v":1,"type":"cameras.manage"}""", _ => { });
+        AssertParsed<FlyoutCloseMessage>("""{"v":1,"type":"flyout.close"}""", _ => { });
         AssertParsed<LogMessage>("""{"v":1,"type":"log","level":"warn","message":"x","stack":"at y"}""",
             m => Assert.Equal(("warn", "x", "at y"), (m.Level, m.Message, m.Stack)));
     }
