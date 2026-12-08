@@ -1,0 +1,4 @@
+# Drittkomponenten byteidentisch halten (SHA-256 in VERSIONS.md), keine Zeilenenden-Umwandlung
+src/CctvTray.App/Web/wwwroot/vendor/** -text
+src/CctvTray.App/Web/wwwroot/fonts/** -text
+*.ico binary
