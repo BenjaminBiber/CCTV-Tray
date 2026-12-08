@@ -7,6 +7,33 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
+### Added
+
+- **Eigene Webcam streamen:** Im Tray-Menü öffnet „Meine Kamera streamen…“ einen Dialog, über den die eigene
+  Webcam als HLS-Stream im lokalen Netz bereitgestellt wird. Ein gebündeltes ffmpeg (LGPL) kodiert das Bild,
+  ein HTTP-Server im Host liefert es mit Zugriffs-Token und Filter auf das lokale Netz aus; Geräte und
+  Encoder werden automatisch erkannt, im Tray erscheint ein Live-Hinweis, solange gesendet wird.
+- **Material Icons:** Google Material Icons lokal gebündelt statt Emojis in Oberfläche, Menüs und Dialogen.
+- **Schließen-Knopf** in der Einzelansicht.
+- **Neues Tray-Menü** im Retro-Stil mit Icons.
+- **Einzelinstanz je Konfigurationsordner:** Mit `CCTVTRAY_HOME` können mehrere getrennte Instanzen laufen.
+- **README** mit Logo, Inhaltsverzeichnis, Streaming-Kapitel und neuen Screenshots.
+
+### Changed
+
+- Das Installationspaket enthält jetzt ffmpeg (`Tools\ffmpeg`) und ist dadurch deutlich größer.
+- Die Konfiguration hat `schemaVersion` 2; ältere Dateien werden beim Start automatisch migriert.
+
+### Removed
+
+- Bildstörung beim Umschalten der Kamera in der Einzelansicht (samt Einstellung „Umschalt-Glitch“).
+
+### Fixed
+
+- „Abbrechen“ und Schließen in nicht-modalen Dialogen funktionieren wieder.
+
 ## [0.1.1] - 2026-12-08
 
 ### Changed
