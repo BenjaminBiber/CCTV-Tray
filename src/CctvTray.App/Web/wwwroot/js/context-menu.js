@@ -6,10 +6,10 @@
  */
 
 /**
- * Liefert die Einträge des Kacheln-Menüs für die aktuelle Ansicht. SEQ und Snapshot bleiben
- * deaktiviert, bis Sequencer und Snapshot umgesetzt sind.
+ * Liefert die Einträge des Kacheln-Menüs für die aktuelle Ansicht. Snapshot bleibt deaktiviert,
+ * bis er umgesetzt ist.
  * @param {MenuView} view
- * @param {{snapshot?: boolean, sequencer?: boolean}} [available]
+ * @param {{snapshot?: boolean, sequencer?: boolean}} [available] Sequencer ist verfügbar, außer bei `false`
  * @returns {MenuItem[]}
  */
 export function menuItems(view, available = {}) {
@@ -20,7 +20,7 @@ export function menuItems(view, available = {}) {
   return [
     snapshot,
     { label: view.audioOn ? 'Ton aus' : 'Ton an', action: 'audio' },
-    { label: view.sequencer ? 'Sequencer aus' : 'Sequencer an', action: 'sequencer', disabled: !available.sequencer },
+    { label: view.sequencer ? 'Sequencer aus' : 'Sequencer an', action: 'sequencer', disabled: available.sequencer === false },
     { label: 'Zurück zum Raster', action: 'grid' },
   ];
 }
