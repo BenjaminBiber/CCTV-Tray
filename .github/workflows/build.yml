@@ -21,6 +21,16 @@ jobs:
         with:
           node-version: 24
 
+      - name: ffmpeg-Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/CCTVTray-dev/ffmpeg
+          key: ffmpeg-${{ hashFiles('tools/fetch-ffmpeg.ps1') }}
+
+      - name: ffmpeg holen
+        shell: pwsh
+        run: ./tools/fetch-ffmpeg.ps1
+
       - name: Build
         run: dotnet build CctvTray.slnx -c Release
 

@@ -45,6 +45,18 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: ffmpeg-Cache
+        if: steps.version.outputs.exists == 'false'
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/CCTVTray-dev/ffmpeg
+          key: ffmpeg-${{ hashFiles('tools/fetch-ffmpeg.ps1') }}
+
+      - name: ffmpeg holen
+        if: steps.version.outputs.exists == 'false'
+        shell: pwsh
+        run: ./tools/fetch-ffmpeg.ps1
+
       - name: dotnet publish
         if: steps.version.outputs.exists == 'false'
         run: dotnet publish src/CctvTray.App -c Release -r win-x64 --self-contained -o publish

@@ -21,6 +21,9 @@ public sealed record AppSettings
     /// <summary>Zeiten für Wiedergabe, Wiederverbindung und Sequencer.</summary>
     public PlaybackSettings Playback { get; set; } = new();
 
+    /// <summary>Senden der eigenen Webcam; fehlt der Abschnitt, gelten die Standardwerte.</summary>
+    public StreamSettings Stream { get; set; } = new();
+
     /// <summary>Globaler Hotkey, z. B. <c>Ctrl+Alt+K</c>; leerer String = aus.</summary>
     public string Hotkey { get; set; } = "Ctrl+Alt+K";
 

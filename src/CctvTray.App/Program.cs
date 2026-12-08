@@ -3,6 +3,7 @@ using CctvTray.App.Discovery;
 using CctvTray.App.Flyout;
 using CctvTray.App.Platform;
 using CctvTray.App.Snapshots;
+using CctvTray.App.Streaming;
 using CctvTray.App.Tray;
 using CctvTray.App.Updates;
 using CctvTray.App.Web;
@@ -75,7 +76,9 @@ public static class Program
             builder.Services.AddSingleton<AutostartService>();
             builder.Services.AddSingleton<UpdateService>();
             builder.Services.AddSingleton<StreamDiscoveryService>();
+            builder.Services.AddSingleton<DeviceCatalog>();
 #if DEBUG
+            builder.Services.AddTransient<DevListDevices>();
             builder.Services.AddTransient<DevDiscover>();
             builder.Services.AddTransient<DevProxyCheck>();
             builder.Services.AddTransient<DevMonitor>();
