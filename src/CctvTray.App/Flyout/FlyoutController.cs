@@ -33,6 +33,7 @@ public sealed class FlyoutController : IDisposable
     private Task? _attach;
     private BridgeDispatcher? _bridge;
     private bool _pageReady;
+    private ConfigMessage _config;
 
     /// <summary>
     /// Erzeugt den Controller; das Fenster entsteht beim ersten Öffnen.
@@ -60,7 +61,15 @@ public sealed class FlyoutController : IDisposable
         _lifecycle = new StreamLifecycle(timeProvider, () => _settings.Current.Playback.GraceSeconds);
         _lifecycle.StartStreams += OnStartStreams;
         _lifecycle.StopStreams += OnStopStreams;
+        _config = BuildConfig();
+        _settings.Changed += OnSettingsChanged;
     }
+
+    /// <summary>
+    /// Meldet der Web-Oberfläche, dass Netzwerk oder Rechner wieder da sind; Kacheln ohne Signal
+    /// verbinden sofort neu.
+    /// </summary>
+    public void SendNetworkResume() => Send(new NetworkResumeMessage());
 
     /// <summary>Ob das Flyout gerade sichtbar ist.</summary>
     public bool IsVisible { get; private set; }
@@ -145,6 +154,7 @@ public sealed class FlyoutController : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        _settings.Changed -= OnSettingsChanged;
         _lifecycle.Dispose();
         if (_window is not null)
         {
@@ -216,6 +226,7 @@ public sealed class FlyoutController : IDisposable
             case ReadyMessage:
                 _pageReady = true;
                 _logger.LogInformation("Flyout-Seite bereit");
+                Send(_config);
                 Send(new VisibilityMessage(IsVisible));
                 if (_lifecycle.State != StreamLifecycleState.Stopped)
                 {
@@ -226,7 +237,34 @@ public sealed class FlyoutController : IDisposable
             case FlyoutCloseMessage:
                 HideCore("Esc");
                 break;
+            case TileStateMessage tile:
+                var name = _config.Cameras.FirstOrDefault(camera => camera.Channel == tile.Channel)?.Name ?? "?";
+                _logger.LogInformation(
+                    "tile.state channel={Channel} camera={Name} state={State} reason={Reason}",
+                    tile.Channel, name, tile.State, tile.Reason ?? "");
+                break;
         }
+    }
+
+    private ConfigMessage BuildConfig()
+    {
+        var config = ConfigMessageFactory.Create(_settings.Current);
+        _proxy.Whitelist.Reset(config.Cameras.Select(camera => new Uri(camera.StreamUrl)));
+        return config;
+    }
+
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() => OnSettingsChanged(sender, e));
+            return;
+        }
+
+        _config = BuildConfig();
+        _logger.LogInformation("Konfiguration geändert: {Count} Kameras im Raster", _config.Cameras.Count);
+        Send(_config);
     }
 
     private void OnStartStreams(object? sender, EventArgs e)
