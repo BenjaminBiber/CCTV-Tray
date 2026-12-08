@@ -43,7 +43,7 @@ public sealed class FfmpegArgumentsTests
 
         Assert.Equal(
             [
-                "-hide_banner", "-loglevel", "warning",
+                "-hide_banner", "-loglevel", "warning", "-nostats",
                 "-f", "dshow", "-rtbufsize", "64M", "-video_size", "1280x720", "-framerate", "15", "-i", "video=HD Web Camera",
                 "-vf", "scale=-2:720,format=yuv420p,fps=15",
                 "-c:v", "h264_mf", "-b:v", "2500k", "-maxrate", "2500k", "-bufsize", "5000k", "-g", "30", "-keyint_min", "30",
@@ -113,7 +113,7 @@ public sealed class FfmpegArgumentsTests
 
         Assert.DoesNotContain("dshow", args);
         Assert.DoesNotContain("-video_size", args);
-        Assert.Equal(["-re", "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=15"], args.Skip(3).Take(5));
+        Assert.Equal(["-re", "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=15"], args.Skip(4).Take(5));
         Assert.Contains("-an", args);
         Assert.DoesNotContain("-map", args);
     }
@@ -125,7 +125,7 @@ public sealed class FfmpegArgumentsTests
 
         Assert.Equal(
             ["-re", "-f", "lavfi", "-i", "testsrc2=size=854x480:rate=15", "-re", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"],
-            args.Skip(3).Take(10));
+            args.Skip(4).Take(10));
         Assert.Equal(["-map", "0:v:0", "-map", "1:a:0"], args.SkipWhile(a => a != "-map").Take(4));
         Assert.Equal("aac", ValueOf(args, "-c:a"));
     }
