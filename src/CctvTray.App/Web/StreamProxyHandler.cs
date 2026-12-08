@@ -95,6 +95,12 @@ public sealed class StreamProxyHandler
     private void Log(string method, StreamProxyResponse response, string uri)
     {
         var target = response.Original?.ToString() ?? uri;
+        if (response.FromCache)
+        {
+            _logger.LogDebug("Proxy: proxy cache hit #{Hits} für {Method} {Target}", _proxy.CacheHits, method, target);
+            return;
+        }
+
         switch (response.StatusCode)
         {
             case 403:
