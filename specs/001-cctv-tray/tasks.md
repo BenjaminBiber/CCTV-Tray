@@ -106,16 +106,16 @@ description: "Task list for CCTV Tray – Retro-Überwachungsmonitor für HLS-We
 
 ### Tests for User Story 2
 
-- [ ] T043 [P] [US2] `node --test` cases for view state (Grid→Single per Klick/Enter/1–9, Pfeile mit Umlauf, Esc/Doppelklick zurück, Verlassen setzt Ton aus, Kanal ohne Kamera wird ignoriert) per data-model.md › 6.3 ViewState.mode, ViewState.focusedChannel, ViewState.audioOn in `src/CctvTray.App/Web/tests/view-state.test.mjs`
+- [x] T043 [P] [US2] `node --test` cases for view state (Grid→Single per Klick/Enter/1–9, Pfeile mit Umlauf, Esc/Doppelklick zurück, Verlassen setzt Ton aus, Kanal ohne Kamera wird ignoriert) per data-model.md › 6.3 ViewState.mode, ViewState.focusedChannel, ViewState.audioOn in `src/CctvTray.App/Web/tests/view-state.test.mjs`
 
 ### Implementation for User Story 2
 
-- [ ] T044 [P] [US2] Implement pure view-state reducer per data-model.md › 6.3 (ViewState.mode, ViewState.focusedChannel, ViewState.audioOn, ViewState.sequencer) in `src/CctvTray.App/Web/wwwroot/js/view-state.js`
-- [ ] T045 [US2] Implement single view in `src/CctvTray.App/Web/wwwroot/js/main.js` and `src/CctvTray.App/Web/wwwroot/css/layout.css`: dasselbe `<video>`-Element per CSS-Grid auf volle Fläche (kein Neuladen, research.md › R2), Klick/Doppelklick/Tastatur gemäß contracts/ui-contract.md › Flyout – Tastatur/Maus, Esc im Raster → Schließen-Anforderung an den Host
-- [ ] T046 [P] [US2] Add ≤ 300 ms switch-glitch keyframes (Versatz, Helligkeitsspitze, RGB-Split), aktiv nur mit data-model.md › AppearanceSettings.switchGlitch, in `src/CctvTray.App/Web/wwwroot/css/crt.css` and trigger it on every view/camera switch in `src/CctvTray.App/Web/wwwroot/js/main.js`
-- [ ] T047 [US2] Implement audio toggle (`M`, Lautsprecher-Knopf; nur fokussierte Kamera `muted=false`; Rücksetzen beim Verlassen der Einzelansicht und bei `visibility:false`; OSD `AUDIO ON`) in `src/CctvTray.App/Web/wwwroot/js/main.js` and `src/CctvTray.App/Web/wwwroot/js/tile.js`
-- [ ] T048 [US2] Add bezel control bar to `src/CctvTray.App/Web/wwwroot/monitor.html` with styles in `src/CctvTray.App/Web/wwwroot/css/layout.css`: Pin und Zahnrad oben rechts (senden `pin.toggle`/`settings.open`), Ton/SEQ/Snapshot unten rechts nur in der Einzelansicht (SEQ/Snapshot deaktiviert bis US5/US6), Ausblenden nach 3 s ohne Mausbewegung (FR-026)
-- [ ] T049 [US2] Add HTML tile context menu (Raster: Einzelansicht, Snapshot; Einzelansicht: Snapshot, Ton, Sequencer, Zurück zum Raster) per contracts/ui-contract.md in `src/CctvTray.App/Web/wwwroot/js/context-menu.js`
+- [x] T044 [P] [US2] Implement pure view-state reducer per data-model.md › 6.3 (ViewState.mode, ViewState.focusedChannel, ViewState.audioOn, ViewState.sequencer) in `src/CctvTray.App/Web/wwwroot/js/view-state.js`
+- [x] T045 [US2] Implement single view in `src/CctvTray.App/Web/wwwroot/js/main.js` and `src/CctvTray.App/Web/wwwroot/css/layout.css`: dasselbe `<video>`-Element per CSS-Grid auf volle Fläche (kein Neuladen, research.md › R2), Klick/Doppelklick/Tastatur gemäß contracts/ui-contract.md › Flyout – Tastatur/Maus, Esc im Raster → Schließen-Anforderung an den Host
+- [x] T046 [P] [US2] Add ≤ 300 ms switch-glitch keyframes (Versatz, Helligkeitsspitze, RGB-Split), aktiv nur mit data-model.md › AppearanceSettings.switchGlitch, in `src/CctvTray.App/Web/wwwroot/css/crt.css` and trigger it on every view/camera switch in `src/CctvTray.App/Web/wwwroot/js/main.js`
+- [x] T047 [US2] Implement audio toggle (`M`, Lautsprecher-Knopf; nur fokussierte Kamera `muted=false`; Rücksetzen beim Verlassen der Einzelansicht und bei `visibility:false`; OSD `AUDIO ON`) in `src/CctvTray.App/Web/wwwroot/js/main.js` and `src/CctvTray.App/Web/wwwroot/js/tile.js`
+- [x] T048 [US2] Add bezel control bar to `src/CctvTray.App/Web/wwwroot/monitor.html` with styles in `src/CctvTray.App/Web/wwwroot/css/layout.css`: Pin und Zahnrad oben rechts (senden `pin.toggle`/`settings.open`), Ton/SEQ/Snapshot unten rechts nur in der Einzelansicht (SEQ/Snapshot deaktiviert bis US5/US6), Ausblenden nach 3 s ohne Mausbewegung (FR-026)
+- [x] T049 [US2] Add HTML tile context menu (Raster: Einzelansicht, Snapshot; Einzelansicht: Snapshot, Ton, Sequencer, Zurück zum Raster) per contracts/ui-contract.md in `src/CctvTray.App/Web/wwwroot/js/context-menu.js`
 
 **Checkpoint**: US1 + US2 = vollständiger Betrachter (beide P1).
 

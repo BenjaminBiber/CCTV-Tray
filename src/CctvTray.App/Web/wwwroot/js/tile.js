@@ -53,7 +53,8 @@ export function createTile(camera, deps) {
   const label = element('div', 'osd-channel', channelLabel(current.channel, current.name));
   const clock = element('div', 'osd-clock', timestamp(new Date()));
   const rec = element('div', 'osd-rec', '● REC');
-  osd.append(label, clock, rec);
+  const audio = element('div', 'osd-audio', 'AUDIO ON');
+  osd.append(label, clock, rec, audio);
   root.append(video, snow, overlay, osd);
 
   const log = (level, message) => send('log', { level, message: `${channelLabel(current.channel, current.name)}: ${message}` });
@@ -189,6 +190,16 @@ export function createTile(camera, deps) {
         const defaults = initialTile(playback);
         state = { ...state, stallSeconds: defaults.stallSeconds, retrySeconds: defaults.retrySeconds };
       }
+    },
+    /**
+     * Schaltet den Ton dieser Kachel; nur die fokussierte Kamera der Einzelansicht ist laut (FR-013).
+     * @param {boolean} on
+     */
+    setAudio(on) {
+      video.muted = !on;
+      if (on) video.removeAttribute('muted');
+      else video.setAttribute('muted', '');
+      root.classList.toggle('audio-on', on);
     },
     /** Baut die Kachel ab, ohne `tile.state` zu senden. */
     dispose() {
