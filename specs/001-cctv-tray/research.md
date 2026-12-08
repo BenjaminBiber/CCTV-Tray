@@ -231,7 +231,9 @@ von ca. 150 MB. Verworfen.
   `"<Velopack-Root>\CCTVTray.exe" --autostart`. Der Velopack-Root-Stub hat einen stabilen Pfad,
   der Updates überlebt. `--autostart` heißt: das Flyout nicht öffnen.
 - **Single-Instance**: benannter `Mutex` `Local\CCTVTray-{GUID}`. Die zweite Instanz sendet
-  `"show"` über eine `NamedPipe` an die erste und beendet sich (FR-007).
+  `"show"` über eine `NamedPipe` an die erste und beendet sich (FR-007). Ist `CCTVTRAY_HOME`
+  gesetzt, bekommen Mutex und Pipe einen Zusatz aus dem Ordnerpfad (Hash), sodass je Ordner eine
+  Instanz läuft – nötig für die Ende-zu-Ende-Prüfung des eigenen Streams mit zwei Instanzen.
 - **Standby**: `SystemEvents.PowerModeChanged` (Resume) → Neuverbindung aller Kacheln (R7).
 
 ---

@@ -1,5 +1,6 @@
 using System.IO;
 using System.IO.Pipes;
+using CctvTray.Core.Settings;
 using Microsoft.Extensions.Logging;
 
 namespace CctvTray.App.Platform;
@@ -7,6 +8,7 @@ namespace CctvTray.App.Platform;
 /// <summary>
 /// Sorgt dafür, dass nur eine Instanz je Windows-Sitzung läuft: Die erste hält den Mutex
 /// <c>Local\CCTVTray-{GUID}</c> und lauscht auf einer Named Pipe; jede weitere schickt <c>show</c> und beendet sich.
+/// Ist <c>CCTVTRAY_HOME</c> gesetzt, gelten Mutex und Pipe nur für diesen Ordner (<see cref="InstanceScope"/>).
 /// </summary>
 public sealed class SingleInstance : IDisposable
 {
@@ -14,8 +16,9 @@ public sealed class SingleInstance : IDisposable
     public const string ShowMessage = "show";
 
     private const string Id = "7C3F2A8E-5B1D-4E6A-9F0C-2D8B4A6E1C93";
-    private static readonly string MutexName = $@"Local\CCTVTray-{{{Id}}}";
-    private static readonly string PipeName = $"CCTVTray-{Id}-{Environment.UserName}-{System.Diagnostics.Process.GetCurrentProcess().SessionId}";
+    private static readonly string Scope = InstanceScope.Suffix(Environment.GetEnvironmentVariable(SettingsStore.HomeVariable));
+    private static readonly string MutexName = $@"Local\CCTVTray-{{{Id}}}{Scope}";
+    private static readonly string PipeName = $"CCTVTray-{Id}-{Environment.UserName}-{System.Diagnostics.Process.GetCurrentProcess().SessionId}{Scope}";
 
     private readonly Mutex _mutex;
     private readonly CancellationTokenSource _stop = new();
