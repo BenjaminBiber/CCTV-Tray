@@ -1,0 +1,17 @@
+<ContextMenu x:Class="CctvTray.App.Tray.TrayMenu"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Opened="OnOpened">
+    <MenuItem x:Name="OpenItem" Header="Monitor öffnen" FontWeight="Bold" Click="OnOpen" />
+    <Separator />
+    <MenuItem x:Name="CamerasItem" Header="Kameras verwalten…" Click="OnCameras" />
+    <MenuItem x:Name="SettingsItem" Header="Einstellungen…" Click="OnSettings" />
+    <MenuItem x:Name="AutostartItem" Header="Autostart mit Windows" IsCheckable="True" Click="OnAutostart" />
+    <Separator />
+    <MenuItem x:Name="OpenConfigItem" Header="Konfiguration öffnen" Click="OnOpenConfig" />
+    <MenuItem x:Name="ReloadConfigItem" Header="Konfiguration neu laden" Click="OnReloadConfig" />
+    <MenuItem x:Name="UpdatesItem" Header="Nach Updates suchen" IsEnabled="False" />
+    <MenuItem x:Name="AboutItem" Header="Über CCTV Tray" Click="OnAbout" />
+    <Separator />
+    <MenuItem x:Name="ExitItem" Header="Beenden" Click="OnExit" />
+</ContextMenu>

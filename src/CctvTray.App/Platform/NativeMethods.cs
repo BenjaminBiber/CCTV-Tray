@@ -86,6 +86,15 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll")]
     internal static unsafe partial int GetWindowRect(nint hWnd, Rect* rect);
 
+    internal const int WmHotkey = 0x0312;
+    internal const uint ModNoRepeat = 0x4000;
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    internal static partial int RegisterHotKey(nint hWnd, int id, uint modifiers, uint virtualKey);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    internal static partial int UnregisterHotKey(nint hWnd, int id);
+
     [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     internal static partial nint GetWindowLongPtr(nint hWnd, int index);
 

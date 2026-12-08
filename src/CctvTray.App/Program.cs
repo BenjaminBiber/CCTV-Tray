@@ -28,6 +28,18 @@ public static class Program
     {
         VelopackApp.Build().Run();
 
+        // Zweiter Start: Flyout der laufenden Instanz öffnen und sofort beenden (contracts/ui-contract.md › Kommandozeile).
+        using var instance = SingleInstance.TryAcquire();
+        if (instance is null)
+        {
+            if (!args.Contains(AutostartService.Argument))
+            {
+                SingleInstance.SignalShow();
+            }
+
+            return 0;
+        }
+
         var home = SettingsStore.ResolveHome();
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Debug()
@@ -54,6 +66,9 @@ public static class Program
             builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddSingleton<FlyoutController>();
             builder.Services.AddSingleton<PowerEvents>();
+            builder.Services.AddSingleton(instance);
+            builder.Services.AddSingleton<HotkeyService>();
+            builder.Services.AddSingleton<AutostartService>();
 #if DEBUG
             builder.Services.AddTransient<DevProxyCheck>();
             builder.Services.AddTransient<DevMonitor>();

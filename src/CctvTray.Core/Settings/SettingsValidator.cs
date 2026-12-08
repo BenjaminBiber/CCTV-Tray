@@ -1,10 +1,10 @@
-using System.Text.RegularExpressions;
 using CctvTray.Core.Discovery;
+using CctvTray.Core.Input;
 
 namespace CctvTray.Core.Settings;
 
 /// <summary>Prüft <see cref="AppSettings"/> gegen die Regeln aus data-model.md und liefert deutsche Fehlermeldungen.</summary>
-public static partial class SettingsValidator
+public static class SettingsValidator
 {
     /// <summary>Höchstzahl konfigurierter Kameras.</summary>
     public const int MaxCameras = 32;
@@ -50,7 +50,7 @@ public static partial class SettingsValidator
             CheckRange(errors, "sequencerSeconds", settings.Playback.SequencerSeconds, 3, 120);
         }
 
-        if (settings.Hotkey is null || !HotkeyPattern().IsMatch(settings.Hotkey))
+        if (!HotkeyParser.TryParse(settings.Hotkey, out _))
         {
             errors.Add($"Hotkey „{settings.Hotkey}“ ist ungültig (Beispiel: Ctrl+Alt+K; leer = aus).");
         }
@@ -133,7 +133,4 @@ public static partial class SettingsValidator
             errors.Add($"„{name}“ = {value} liegt außerhalb von {min}–{max}.");
         }
     }
-
-    [GeneratedRegex(@"^$|^((Ctrl|Alt|Shift|Win)\+){1,4}([A-Z0-9]|F([1-9]|1[0-2]))$")]
-    private static partial Regex HotkeyPattern();
 }
