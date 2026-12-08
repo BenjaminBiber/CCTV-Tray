@@ -29,6 +29,6 @@ dotnet run --project src/CctvTray.App
 - Oberfläche Deutsch, OSD-Texte Englisch in Großbuchstaben.
 - Keine CDN-Ressourcen zur Laufzeit; Drittkomponenten liegen unter `src/CctvTray.App/Web/wwwroot/vendor/` bzw. `fonts/`.
 - Commits nach Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `ci:`, `chore:`).
-- Nicht pushen, keine Tags setzen: Nach dem Merge nach `main` pusht ein Git-Hook im Hauptordner automatisch.
-  Ein Release entsteht in GitHub Actions, sobald `<Version>` in `Directory.Build.props` auf `main` steigt.
+- Nicht pushen, keine Tags setzen. Der Push von `main` nach GitHub geschieht außerhalb der Tickets.
+  Ein Release entsteht in GitHub Actions, sobald `<Version>` in `Directory.Build.props` auf GitHub-`main` steigt.
 - Keine Screenshots oder Videos fremder Webcams ins Repo; für Bilder die Test-Streams aus `README.md` verwenden.
