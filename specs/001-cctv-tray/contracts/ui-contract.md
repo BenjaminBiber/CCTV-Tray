@@ -8,21 +8,32 @@
 | Rechtsklick | Kontextmenü (unten) |
 | Tooltip | `CCTV Tray – n Kameras (m live)` |
 
-### Kontextmenü (Reihenfolge, deutsch)
+### Kontextmenü (Reihenfolge, deutsch, Icon)
 
-1. **Monitor öffnen** (fett, Standardaktion)
+1. **Monitor öffnen** (fett, Standardaktion) – `videocam`
 2. ─────
-3. **Kameras verwalten…**
-4. **Darstellung** ▸ Farb-Look ▸ (●) Original / ( ) Schwarz-Weiß / ( ) Grünstich (Phosphor); ☑ OSD; ☑ Scanlines; ☑ Wölbung & Vignette; ☑ Flimmern
-5. **Einstellungen…** (Nachlauf, Neuversuch, Sequencer-Intervall, Hotkey, Snapshot-Ordner)
-6. ☐ **Autostart mit Windows**
+3. **Kameras verwalten…** – `video_settings`
+4. **Darstellung** ▸ – `palette`; darin Farb-Look ▸ (●) Original / ( ) Schwarz-Weiß / ( ) Grünstich (Phosphor); ☑ OSD; ☑ Scanlines; ☑ Wölbung & Vignette; ☑ Flimmern
+5. **Einstellungen…** (Nachlauf, Neuversuch, Sequencer-Intervall, Hotkey, Snapshot-Ordner) – `settings`
+6. ☐ **Autostart mit Windows** – `rocket_launch`
 7. ─────
-8. **Konfiguration öffnen** (öffnet `settings.json` mit dem Standard-Editor)
-9. **Konfiguration neu laden**
-10. **Nach Updates suchen**
-11. **Über CCTV Tray** (Version, Lizenzen: hls.js Apache-2.0, VT323 OFL)
+8. **Konfiguration öffnen** (öffnet `settings.json` mit dem Standard-Editor) – `folder_open`
+9. **Konfiguration neu laden** – `refresh`
+10. **Nach Updates suchen** – `system_update`
+11. **Über CCTV Tray** (Version, Lizenzen: hls.js Apache-2.0, VT323 OFL) – `info`
 12. ─────
-13. **Beenden**
+13. **Beenden** – `power_settings_new`
+
+Aufbau (Stil in `Themes/Retro.xaml`, gilt für das Menü und alle Untermenüs):
+
+- Rahmen: dunkler Hintergrund, 1 px Akzentrand (Phosphor-Grün), Schlagschatten; Schrift Consolas 13 wie die Dialoge.
+- Eintrag in vier Spalten: Icon (Material Icons, dieselbe TTF wie `wwwroot/fonts`, als WPF-Resource, Zeichen per
+  Codepoint aus `MaterialIcons-Regular.codepoints`) · Text · Tastenkürzel · Pfeil `chevron_right` bei Untermenüs.
+- Abhakbare Einträge zeigen `check` in der Icon-Spalte; hat der Eintrag ein Icon (Autostart), steht das Häkchen rechts.
+  Die Farb-Looks sind eine Auswahlgruppe und zeigen beim gewählten Look einen Punkt `fiber_manual_record`.
+- Hover/Tastaturfokus: Akzent-Hintergrund gedimmt, Text in Akzentfarbe; deaktivierte Einträge gedimmt; Trennlinien in Randfarbe.
+- Untermenüs öffnen per Maus (Hover/Klick) und Tastatur (Pfeil rechts/Enter, Pfeil links schließt).
+- Debug-Build: `CCTVTray.exe --dev-traymenu <ordner>` speichert Menü und Untermenüs bei 100 % und 200 % als PNG.
 
 ## Flyout – Maus
 

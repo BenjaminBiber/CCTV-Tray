@@ -35,6 +35,7 @@
     <Page Include="App.xaml" />
     <Resource Include="Assets\*.ico" />
     <Resource Include="Web\wwwroot\fonts\VT323-Regular.ttf" Link="Themes\Fonts\VT323-Regular.ttf" />
+    <Resource Include="Web\wwwroot\fonts\MaterialIcons-Regular.ttf" Link="Themes\Fonts\MaterialIcons-Regular.ttf" />
     <Content Include="Web\wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
     <!-- Prüfseiten unter dev/ nur im Debug-Build ausliefern. -->
     <Content Remove="Web\wwwroot\dev\**" Condition="'$(Configuration)' != 'Debug'" />

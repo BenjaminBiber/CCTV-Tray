@@ -207,6 +207,12 @@ public partial class App : Application
             _ = DevScreenshotAsync(e.Args[screenshotIndex + 1]);
         }
 
+        var trayMenuIndex = Array.IndexOf(e.Args, DevTrayMenuArgument);
+        if (trayMenuIndex >= 0 && trayMenuIndex + 1 < e.Args.Length)
+        {
+            _ = DevTrayMenuAsync(menu, e.Args[trayMenuIndex + 1]);
+        }
+
         var resizeIndex =Array.IndexOf(e.Args, DevResizeArgument);
         if (resizeIndex >= 0 && resizeIndex + 1 < e.Args.Length
             && double.TryParse(e.Args[resizeIndex + 1], System.Globalization.CultureInfo.InvariantCulture, out var widthDip))
@@ -270,6 +276,74 @@ public partial class App : Application
         }
 
         Shutdown(0);
+    }
+
+    /// <summary>
+    /// Debug-Argument <c>--dev-traymenu &lt;ordner&gt;</c>: öffnet das Tray-Menü an fester Position samt Untermenü
+    /// „Darstellung“ › „Farb-Look“, speichert Bilder bei 100 % und 200 % und beendet die App.
+    /// </summary>
+    public const string DevTrayMenuArgument = "--dev-traymenu";
+
+    private async Task DevTrayMenuAsync(TrayMenu menu, string folder)
+    {
+        System.IO.Directory.CreateDirectory(folder);
+        await Dispatcher.InvokeAsync(() =>
+        {
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.AbsolutePoint;
+            menu.HorizontalOffset = 200;
+            menu.VerticalOffset = 200;
+            menu.IsOpen = true;
+        }, DispatcherPriority.ApplicationIdle);
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        try
+        {
+            menu.SetStatePreview(true);
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+            foreach (var scale in new[] { 1, 2 })
+            {
+                SaveVisual(menu, System.IO.Path.Combine(folder, $"traymenu-{scale * 100}.png"), scale);
+            }
+
+            menu.SetStatePreview(false);
+            menu.OpenAppearanceSubmenus();
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            foreach (var scale in new[] { 1, 2 })
+            {
+                foreach (var (name, panel) in menu.SubmenuPanels())
+                {
+                    SaveVisual(panel, System.IO.Path.Combine(folder, $"traymenu-{name}-{scale * 100}.png"), scale);
+                }
+            }
+
+            _logger.LogInformation("dev-traymenu: fertig");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "dev-traymenu: Aufnahme fehlgeschlagen");
+        }
+
+        menu.IsOpen = false;
+        Shutdown(0);
+    }
+
+    private static void SaveVisual(FrameworkElement element, string path, int scale)
+    {
+        var width = (int)Math.Ceiling(element.ActualWidth * scale);
+        var height = (int)Math.Ceiling(element.ActualHeight * scale);
+        var visual = new System.Windows.Media.DrawingVisual();
+        using (var context = visual.RenderOpen())
+        {
+            context.DrawRectangle(new System.Windows.Media.VisualBrush(element), null,
+                new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+        }
+
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96 * scale, 96 * scale,
+            System.Windows.Media.PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        using var stream = System.IO.File.Create(path);
+        encoder.Save(stream);
     }
 
     private async Task DevResizeAsync(double widthDip, bool pin)
