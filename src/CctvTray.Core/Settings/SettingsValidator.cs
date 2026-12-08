@@ -50,6 +50,15 @@ public static class SettingsValidator
             CheckRange(errors, "sequencerSeconds", settings.Playback.SequencerSeconds, 3, 120);
         }
 
+        if (settings.Stream is null)
+        {
+            errors.Add("„stream“ fehlt.");
+        }
+        else
+        {
+            ValidateStream(settings.Stream, errors);
+        }
+
         if (!HotkeyParser.TryParse(settings.Hotkey, out _))
         {
             errors.Add($"Hotkey „{settings.Hotkey}“ ist ungültig (Beispiel: Ctrl+Alt+K; leer = aus).");
@@ -110,6 +119,40 @@ public static class SettingsValidator
             {
                 errors.Add($"{label}: Quellseite „{camera.SourcePageUrl}“ ist keine absolute http/https-URL.");
             }
+        }
+    }
+
+    private static void ValidateStream(StreamSettings stream, List<string> errors)
+    {
+        if (!Enum.IsDefined(stream.Quality))
+        {
+            errors.Add($"Stream-Qualität „{stream.Quality}“ ist ungültig (480p, 720p oder 1080p).");
+        }
+
+        CheckRange(errors, "stream.port", stream.Port, 1024, 65535);
+
+        if (stream.VideoDevice is not null && string.IsNullOrWhiteSpace(stream.VideoDevice))
+        {
+            errors.Add("Stream-Webcam ist leer (null = nicht gewählt).");
+        }
+
+        if (stream.AudioDevice is not null && string.IsNullOrWhiteSpace(stream.AudioDevice))
+        {
+            errors.Add("Stream-Mikrofon ist leer (null = kein Ton).");
+        }
+
+        if (stream.Token is not null &&
+            (stream.Token.Length < 22 || !stream.Token.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')))
+        {
+            errors.Add("Stream-Token muss Base64url ohne Padding mit mindestens 22 Zeichen sein.");
+        }
+
+        if (stream.BindAddress is not null &&
+            (!System.Net.IPAddress.TryParse(stream.BindAddress, out var address) ||
+             address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
+             stream.BindAddress.Count(c => c == '.') != 3))
+        {
+            errors.Add($"Bind-Adresse „{stream.BindAddress}“ ist keine IPv4-Adresse.");
         }
     }
 
