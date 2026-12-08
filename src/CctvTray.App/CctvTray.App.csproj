@@ -21,6 +21,7 @@
     <PackageReference Include="Serilog.Extensions.Logging" />
     <PackageReference Include="Serilog.Sinks.File" />
     <PackageReference Include="Velopack" />
+    <PackageReference Include="Microsoft.Web.WebView2" />
   </ItemGroup>
 
   <ItemGroup>
@@ -29,5 +30,7 @@
     <Resource Include="Assets\*.ico" />
     <Resource Include="Web\wwwroot\fonts\VT323-Regular.ttf" Link="Themes\Fonts\VT323-Regular.ttf" />
     <Content Include="Web\wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Prüfseiten unter dev/ nur im Debug-Build ausliefern. -->
+    <Content Remove="Web\wwwroot\dev\**" Condition="'$(Configuration)' != 'Debug'" />
   </ItemGroup>
 </Project>
