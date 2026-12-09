@@ -236,6 +236,24 @@ public sealed class MotionEventStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Delete_RemovesOneEventWithFiles()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var keep = NewEvent(Now.AddMinutes(-5), imageBytes: 100, camera: "Hof");
+        var gone = WithClip(NewEvent(Now, imageBytes: 100), 1000);
+        await _store.AppendStartAsync(keep, ct);
+        await _store.AppendStartAsync(gone, ct);
+
+        await _store.DeleteAsync(gone, ct);
+
+        Assert.Equal([keep.Id], (await _store.LoadAsync(ct)).Select(e => e.Id));
+        Assert.False(File.Exists(_store.GetFullPath(gone.ImageFile!)));
+        Assert.False(File.Exists(_store.GetFullPath(gone.ClipFile!)));
+        Assert.False(File.Exists(_store.GetFullPath(gone.TrackFile!)));
+        Assert.True(File.Exists(_store.GetFullPath(keep.ImageFile!)));
+    }
+
+    [Fact]
     public async Task Retention_NothingToDo_KeepsIndex()
     {
         var ct = TestContext.Current.CancellationToken;

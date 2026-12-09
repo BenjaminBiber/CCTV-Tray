@@ -36,7 +36,7 @@
         <ListView ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                   ScrollViewer.CanContentScroll="True"
-                  MouseDoubleClick="OnRowDoubleClick" AutomationProperties.AutomationId="EventList">
+                  MouseDoubleClick="OnRowDoubleClick" KeyDown="OnListKeyDown" AutomationProperties.AutomationId="EventList">
             <ListView.View>
                 <GridView>
                     <GridViewColumn Header="Bild" Width="100">
@@ -56,7 +56,29 @@
                         </GridViewColumn.CellTemplate>
                     </GridViewColumn>
                     <GridViewColumn Header="Zeit" Width="170" DisplayMemberBinding="{Binding TimeText}" />
-                    <GridViewColumn Header="Dauer" Width="100" DisplayMemberBinding="{Binding DurationText}" />
+                    <GridViewColumn Header="Dauer" Width="90" DisplayMemberBinding="{Binding DurationText}" />
+                    <GridViewColumn Header="Clip" Width="80">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasClip}" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <!-- Material Icons „movie“ (U+E02C) -->
+                                    <TextBlock FontFamily="{StaticResource Retro.IconFont}" Text="&#xE02C;" FontSize="16"
+                                               Foreground="{StaticResource Retro.Accent}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                    <TextBlock Text="{Binding ClipLengthText}" VerticalAlignment="Center"
+                                               AutomationProperties.AutomationId="EventClip" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
                 </GridView>
             </ListView.View>
         </ListView>

@@ -38,6 +38,12 @@ public sealed partial class MotionEventRow : ObservableObject
     /// <summary>Dauer als Text.</summary>
     public string DurationText => MotionEventList.FormatDuration(Event.StartUtc, Event.EndUtc);
 
+    /// <summary>Ereignis hat einen Clip (Symbol <c>movie</c> in der Liste).</summary>
+    public bool HasClip => !string.IsNullOrEmpty(Event.ClipFile);
+
+    /// <summary>Länge des Clips, z. B. <c>0:12</c>; leer ohne Clip.</summary>
+    public string ClipLengthText => HasClip ? MotionEventList.FormatClipLength(Event.ClipDurationMs) : "";
+
     /// <summary>Absoluter Pfad des Ereignisbilds oder <c>null</c>.</summary>
     public string? ImagePath { get; }
 
