@@ -16,11 +16,22 @@ public static class SimulatedLivePlaylist
     /// <summary>Baut die Live-Playlist.</summary>
     /// <param name="vod">Geparste VOD-Playlist (Segment-URIs absolut).</param>
     /// <param name="elapsed">Zeit seit dem ersten Abruf.</param>
+    /// <param name="loop">Clip endlos wiederholen (mit <c>EXT-X-DISCONTINUITY</c> an jedem Neuanfang) statt nach
+    /// dem Clipende stehen zu bleiben; für Dauertests.</param>
     /// <returns>Text der Live-Playlist.</returns>
-    public static string Build(HlsPlaylist vod, TimeSpan elapsed)
+    public static string Build(HlsPlaylist vod, TimeSpan elapsed, bool loop = false)
     {
         ArgumentNullException.ThrowIfNull(vod);
-        var available = 0;
+        var count = vod.Segments.Count;
+        var cycle = vod.Segments.Aggregate(TimeSpan.Zero, (sum, s) => sum + s.Duration);
+        var cycles = 0L;
+        if (loop && count > 0 && cycle > TimeSpan.Zero)
+        {
+            cycles = elapsed.Ticks / cycle.Ticks;
+            elapsed -= TimeSpan.FromTicks(cycles * cycle.Ticks);
+        }
+
+        long available = cycles * count;
         var end = TimeSpan.Zero;
         foreach (var segment in vod.Segments)
         {
@@ -44,7 +55,12 @@ public static class SimulatedLivePlaylist
         Uri? map = null;
         for (var i = first; i < available; i++)
         {
-            var segment = vod.Segments[i];
+            var segment = vod.Segments[(int)(i % count)];
+            if (i > first && i % count == 0)
+            {
+                builder.Append("#EXT-X-DISCONTINUITY\n");
+            }
+
             if (segment.InitUri is { } init && init != map)
             {
                 map = init;
