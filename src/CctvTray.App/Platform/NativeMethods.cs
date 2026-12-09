@@ -101,6 +101,13 @@ internal static partial class NativeMethods
     internal static partial int SetForegroundWindow(nint hWnd);
 
     [LibraryImport("user32.dll")]
+    internal static partial nint GetForegroundWindow();
+
+    /// <summary>Zustand „Benutzerbenachrichtigungen“ (Vollbild, Präsentation, Nicht stören).</summary>
+    [LibraryImport("shell32.dll")]
+    internal static partial int SHQueryUserNotificationState(out int state);
+
+    [LibraryImport("user32.dll")]
     internal static unsafe partial int GetWindowRect(nint hWnd, Rect* rect);
 
     internal const int WmHotkey = 0x0312;

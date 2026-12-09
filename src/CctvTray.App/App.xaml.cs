@@ -150,6 +150,7 @@ public partial class App : Application
             StartDevMotion(e.Args);
         }
 
+        _services.GetRequiredService<MotionViewCoordinator>().Start();
         LoadConfig(notifyOnSuccess: false);
         _powerEvents.Start();
         _ = _updates.CheckOnStartupAsync();
@@ -416,6 +417,7 @@ public partial class App : Application
     {
         _powerEvents.Dispose();
         _hotkeys.Dispose();
+        _services.GetRequiredService<MotionViewCoordinator>().Dispose();
         _ = _devServeFolder?.DisposeAsync().AsTask();
         _flyout.Dispose();
         _tray.Dispose();
@@ -442,6 +444,10 @@ public partial class App : Application
             _services.GetRequiredService<MotionMonitorService>().SimulateMissingFfmpeg = true;
         }
 
+        if (args.Contains(DevMode.MotionBusyArgument))
+        {
+            _services.GetRequiredService<FullscreenGuard>().SimulateBusy = true;
+        }
         var folderIndex = Array.IndexOf(args, DevServeFolder.Argument);
         if (folderIndex < 0 || folderIndex + 1 >= args.Length)
         {
@@ -513,6 +519,9 @@ public partial class App : Application
                 break;
             case DevMode.MotionResumeArgument:
                 _services.GetRequiredService<MotionMonitorService>().SimulateResume();
+                break;
+            case DevMode.MotionInteractArgument:
+                _services.GetRequiredService<MotionViewCoordinator>().SimulateInteraction();
                 break;
             case DevMode.ReloadConfigArgument:
                 ReloadConfig();
