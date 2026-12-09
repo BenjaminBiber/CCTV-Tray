@@ -21,7 +21,7 @@
             <Setter Property="Padding" Value="4,2" />
             <Setter Property="Margin" Value="0,2,0,6" />
         </Style>
-        <Style TargetType="ComboBox">
+        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
             <Setter Property="Margin" Value="0,2,0,6" />
         </Style>
         <Style TargetType="Label">
