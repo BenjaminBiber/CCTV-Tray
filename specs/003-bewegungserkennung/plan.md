@@ -10,8 +10,8 @@ Flyout sichtbar ist; eine versteckte WebView2 drosselt Timer und Video-Dekodieru
 ```text
 HlsSegmentFetcher ──TS-Segmente──▶ ffmpeg (stdin → 320×180 Grau, 2 fps → stdout) ──Frames──▶ MotionDetector
       │ über StreamProxy (gleiche Cookies/Whitelist)                                          │
-      └─ hält die letzten Segmente für das Ereignisbild                                       ▼
-                                                     MotionMonitorService ─▶ MotionEventStore (JPEG + JSONL)
+      └─ hält die letzten Segmente für Ereignisbild und Clip (≥ 5 s Vorlauf)                  ▼
+                                                     MotionMonitorService ─▶ MotionEventStore (JPEG + MP4 + JSONL)
                                                               │                ▲
                                                               ├─▶ Bridge `motion.state` (Kachel-Markierung)
                                                               └─▶ MotionViewPolicy ─▶ Flyout öffnen / umschalten / zurück
@@ -80,11 +80,38 @@ geladen. Das gilt nur, wenn die WebView dieselbe Variante spielt; sonst lädt si
   - volle Auflösung, `-q:v 3`;
   - dazu ein Vorschaubild von 320 px Breite.
   - Es ist das Rohbild ohne Effekte (FR-210).
+- **Clip-Aufzeichnung** (CCTV-0049, FR-212): Zu jedem Ereignis entsteht ein Videoclip ohne Neukodierung aus den
+  Segmenten, die ohnehin an den Dekoder gehen.
+  - Vorlauf: `ClipPlanner` (Core) bekommt in der Pipeline jedes Segment vor dem Dekoder und hält ohne Ereignis so viele,
+    dass sie mindestens 5 s vor dem zuletzt analysierten Bild abdecken (nach `#EXTINF`-Dauer, nicht nach Anzahl).
+    Abweichung vom Ticket-Wortlaut: Der Puffer sitzt in der Pipeline, nicht im `HlsSegmentFetcher`, weil nur sie die
+    Dekoder-Zeit der Analysebilder kennt; der Fetcher hält weiter seine letzten 3 Segmente.
+  - Bei `MotionStarted` beginnt der Clip mit dem jüngsten Segment, das spätestens 5 s vor dem auslösenden Bild beginnt
+    (bei 2-s-Segmenten also 5–7 s Vorlauf; kurz nach dem Start der Pipeline weniger). Bis `MotionEnded` kommen die
+    folgenden Segmente dazu, bis einschließlich des Segments mit dem letzten Bild der Bewegung.
+  - Höchstens 60 s: Würde das nächste Segment den Clip länger machen, endet er davor; die Bewegung läuft als Ereignis
+    weiter. Eine Diskontinuität oder ein Dekoder-Neustart beendet den Clip mit den Segmenten davor.
+  - Gehalten werden nie mehr als 60 s plus ein Segment, der Speicher wächst also höchstens um 60 s × Bitrate der Variante.
+  - Remux (`MotionClipWriter`, App): `ffmpeg -f mpegts|mp4 -i pipe:0 -map 0:v:0 -c copy -an -movflags +faststart -f mp4`
+    in eine Zwischendatei `….mp4.part`, bei Erfolg umbenannt. Bei fMP4 steht das Init-Segment vor den Fragmenten.
+    ffmpeg läuft im `JobObject`, je Kamera höchstens ein Remux zur selben Zeit (Semaphore), Frist 30 s. Ein Remux
+    eines 16-s-Clips dauert etwa 50 ms. Schlägt er fehl, bleibt das Ereignis mit Standbild, mit Warnung im Log.
+  - Spur (`MotionTrack`): je Analysebild der Bewegung (dazu das Bild davor, das schon zum Beginn zählte) der
+    Zeitversatz zum Clipbeginn = Bildnummer × 0,5 s − Dekoder-Zeit des ersten Clip-Segments, und die Bounding Box
+    relativ 0–1. Datei `<Kamera>_<HHmmss>.track.json`:
+    `{"version":1,"points":[{"offsetMs":6000,"x":0.59,"y":0.28,"width":0.15,"height":0.21}, …]}`.
+  - `MotionClipJob` (Core) führt Ereignis-Ende und fertigen Remux zusammen: Ist der Clip vor dem Ende fertig, trägt die
+    Endzeile ihn; sonst folgt eine dritte Zeile mit gleicher `id`.
 - **MotionEventStore** (Core-Logik, Dateizugriff abstrahiert):
   - Ordner `Bilder\CCTV Tray\Bewegung\` bzw. `<CCTVTRAY_HOME>\Bewegung\`.
-  - Index `events.jsonl`: eine Zeile pro Ereignis, das Ende wird als zweite Zeile mit gleicher `id` nachgetragen; beim Laden zusammengeführt.
-  - Bilder unter `yyyy-MM-dd\<Kamera>_<HHmmss>.jpg` bzw. `_thumb.jpg`.
-  - Aufräumen nach `retentionDays`/`maxStorageMb` beim Start und stündlich, älteste zuerst.
+  - Index `events.jsonl`: eine Zeile pro Ereignis, das Ende wird als zweite Zeile mit gleicher `id` nachgetragen, ein
+    erst danach fertiger Clip als dritte; beim Laden gewinnt die letzte Zeile je `id`.
+  - Bilder unter `yyyy-MM-dd\<Kamera>_<HHmmss>.jpg` bzw. `_thumb.jpg`, Clip und Spur daneben als `.mp4` und `.track.json`.
+  - Zeilenformat (`MotionEvent`, camelCase, `null`-Felder entfallen):
+    `id`, `cameraId`, `cameraName`, `startUtc`, `endUtc?`, `peak`, `imageFile?`, `thumbFile?`, `clipFile?`, `trackFile?`,
+    `clipDurationMs?` (Pfade relativ zum Ereignisordner). Zeilen ohne Clip-Felder (vor CCTV-0049) laden unverändert.
+  - Aufräumen nach `retentionDays`/`maxStorageMb` beim Start und stündlich, älteste zuerst; Clips und Spuren zählen zur
+    Größe und werden mit dem Ereignis gelöscht.
   - Ein kaputter Index wird als `.bak` beiseitegelegt.
 - **MotionViewPolicy** (Core, reiner Zustandsautomat mit `TimeProvider`):
   - Eingaben: `MotionStarted/Ended(camera)`, `UserInteraction`, `FlyoutShown/Hidden(byUser)`, `Pinned`, `FullscreenBusy`, Einstellungen.
@@ -123,10 +150,11 @@ src/CctvTray.Core/Motion/
   HlsPlaylistParser.cs, HlsSegment.cs, HlsSegmentFetcher.cs, SegmentCache.cs
   MotionDetector.cs, MotionFrameResult.cs, SensitivityProfile.cs, ZoneMask.cs
   MotionEvent.cs, MotionEventStore.cs, MotionRetention.cs
+  ClipPlanner.cs, ClipSegments.cs, MotionClipJob.cs, MotionTrack.cs, MotionTrackPoint.cs, MotionTrackFile.cs
   MotionViewPolicy.cs, MotionViewCommand.cs
 src/CctvTray.Core/Settings/MotionSettings.cs, CameraMotionSettings.cs, IgnoreZone.cs
 src/CctvTray.App/Motion/
-  MotionDecoderProcess.cs, MotionFrameGrabber.cs, MotionMonitorService.cs, FullscreenGuard.cs
+  MotionDecoderProcess.cs, MotionFrameGrabber.cs, MotionClipWriter.cs, MotionMonitorService.cs, FullscreenGuard.cs
 src/CctvTray.App/Dialogs/MotionEventsWindow.xaml(.cs) + ViewModel, ZoneEditorWindow.xaml(.cs) + ViewModel
 src/CctvTray.App/Web/wwwroot/js/motion.js (+ tests/motion.test.mjs)
 tools/make-motion-clips.ps1, tools/verify-motion.ps1

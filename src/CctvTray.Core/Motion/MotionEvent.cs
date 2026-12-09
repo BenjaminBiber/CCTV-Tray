@@ -26,4 +26,13 @@ public sealed record MotionEvent
 
     /// <summary>Vorschaubild, relativ zum Ereignisordner; <c>null</c> = keins.</summary>
     public string? ThumbFile { get; init; }
+
+    /// <summary>Videoclip (MP4 ohne Ton), relativ zum Ereignisordner; <c>null</c> = keiner (ältere Zeilen, Fehler).</summary>
+    public string? ClipFile { get; init; }
+
+    /// <summary>Spur des erkannten Bereichs zum Clip (<see cref="MotionTrack"/>), relativ zum Ereignisordner; <c>null</c> = keine.</summary>
+    public string? TrackFile { get; init; }
+
+    /// <summary>Länge des Clips in Millisekunden; <c>null</c> = kein Clip.</summary>
+    public long? ClipDurationMs { get; init; }
 }

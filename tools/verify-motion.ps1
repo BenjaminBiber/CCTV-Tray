@@ -12,7 +12,10 @@
          liefert die Clips selbst aus (--dev-serve-folder). 20 s nach Clipstart wird der Dekoder von still-noise
          abgeschossen. Danach: Ereignisse je Clip, two-phases genau eins mit Beginn 10 ± 3 s nach Clipstart, Bilder
          (volle Auflösung und 320 px), Verzögerung Segment-Eintreffen → Ereignis ≤ 3 s, ffmpeg im Job-Objekt,
-         Absturz und Offline-Kamera ohne Ereignis und ohne Wirkung auf andere Kameras.
+         Absturz und Offline-Kamera ohne Ereignis und ohne Wirkung auf andere Kameras. Clips: two-phases 13–20 s,
+         fehlerfrei dekodierbar, H.264 mit moov vor mdat (faststart), Spur ab 5 ± 1 s Clipzeit und höchstens 0,5 s neben
+         der Bewegung im Clip (Bildwechsel per ffmpeg-Szenenerkennung); moving-box und fmp4-box mit Clip.
+         Die ffmpeg -i-Ausgabe des two-phases-Clips steht in artifacts/verify-motion-clip.txt.
       B  Erkennung einer Kamera aus (Konfiguration neu laden): Pipeline und ffmpeg binnen 3 s beendet.
       C  Globaler Schalter aus: alle Pipelines binnen 3 s beendet, kein ffmpeg mehr.
       D  Globaler Schalter an, Standby (simuliert) stoppt alle Pipelines, Resume startet sie neu.
@@ -38,6 +41,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $exe = Join-Path $root 'src/CctvTray.App/bin/Debug/net10.0-windows/CCTVTray.exe'
 $clips = Join-Path $root 'artifacts/motion-clips'
+$ffmpeg = Join-Path $root 'src/CctvTray.App/Tools/ffmpeg/ffmpeg.exe'
 $artifacts = Join-Path $root 'artifacts'
 if (-not (Test-Path $exe)) { throw "App fehlt unter $exe – zuerst dotnet build CctvTray.slnx -c Debug" }
 if (-not (Test-Path (Join-Path $clips 'tiny-box/index.m3u8'))) {
@@ -150,6 +154,65 @@ function Events([string]$dir) {
     @($byId.Values)
 }
 
+function RunFfmpeg([string[]]$arguments) {
+    # Start-Process statt & … 2>&1: stderr eines Programms wird mit ErrorActionPreference Stop sonst zur Ausnahme.
+    $err = [System.IO.Path]::GetTempFileName(); $out = [System.IO.Path]::GetTempFileName()
+    try {
+        $p = Start-Process -FilePath $ffmpeg -ArgumentList $arguments -NoNewWindow -Wait -PassThru -RedirectStandardError $err -RedirectStandardOutput $out
+        [pscustomobject]@{ Code = $p.ExitCode; Error = [System.IO.File]::ReadAllText($err) }
+    }
+    finally { Remove-Item $err, $out -ErrorAction SilentlyContinue }
+}
+
+function ClipInfo([string]$path) {
+    # ffmpeg -i ohne Ausgabe endet mit Code 1; die Angaben stehen auf stderr.
+    $text = (RunFfmpeg @('-hide_banner', '-i', "`"$path`"")).Error
+    $m = [regex]::Match($text, 'Duration: (\d+):(\d+):([\d.]+)')
+    $seconds = if ($m.Success) { [int]$m.Groups[1].Value * 3600 + [int]$m.Groups[2].Value * 60 + [double]::Parse($m.Groups[3].Value, [Globalization.CultureInfo]::InvariantCulture) } else { 0 }
+    # faststart: moov steht vor mdat (Windows Media Player spielt dann ohne Nachladen ab).
+    $bytes = [System.IO.File]::ReadAllBytes($path)
+    $ascii = [System.Text.Encoding]::ASCII.GetString($bytes, 0, [math]::Min($bytes.Length, 1MB))
+    $moov = $ascii.IndexOf('moov'); $mdat = $ascii.IndexOf('mdat')
+    [pscustomobject]@{
+        Text = $text.Trim(); Duration = $seconds; H264 = $text -match 'Video: h264'
+        Faststart = $moov -ge 0 -and ($mdat -lt 0 -or $moov -lt $mdat)
+    }
+}
+
+function MotionInClip([string]$path) {
+    # Erstes Bild mit Bildwechsel (Rechteck erscheint) gegenüber Bild 0; showinfo nennt pts_time.
+    $text = (RunFfmpeg @('-hide_banner', '-i', "`"$path`"", '-vf', "select='eq(n\,0)+gt(scene\,0.005)',showinfo", '-f', 'null', '-')).Error
+    $times = @([regex]::Matches($text, 'pts_time:([\d.]+)') | ForEach-Object { [double]::Parse($_.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture) })
+    if ($times.Count -lt 2) { return [double]::NaN }
+    $times[1] - $times[0]
+}
+
+function CheckClip([string]$name) {
+    # Clips (CCTV-0049): Remux ohne Neukodierung, two-phases 13–20 s, Spur passend zur Bewegung im Clip.
+    $deadline = (Get-Date).AddSeconds(10)
+    do {
+        $e = @(Events $home_ | Where-Object { $_.cameraName -eq $name -and $_.clipFile }) | Select-Object -First 1
+        if (-not $e) { Start-Sleep -Milliseconds 250 }
+    } while (-not $e -and (Get-Date) -lt $deadline)
+    if (-not $e) { Check "Clip $name" $false 'kein Ereignis mit clipFile'; return }
+    $path = Join-Path $home_ "Bewegung/$($e.clipFile)"
+    if (-not (Test-Path $path)) { Check "Clip $name" $false "$path fehlt"; return }
+    $info = ClipInfo $path
+    $decode = RunFfmpeg @('-v', 'error', '-i', "`"$path`"", '-f', 'null', '-')
+    $errors = $decode.Error.Trim()
+    $durationOk = [math]::Abs($info.Duration * 1000 - $e.clipDurationMs) -le 500
+    $range = if ($name -eq 'two-phases') { $info.Duration -ge 13 -and $info.Duration -le 20 } else { $info.Duration -gt 0 }
+    Check "Clip $name" ($range -and $durationOk -and $decode.Code -eq 0 -and -not $errors -and $info.H264 -and $info.Faststart) (
+        '{0:F2} s (clipDurationMs {1}), dekodiert mit Code {2} {3}, H.264 {4}, moov vor mdat {5}' -f $info.Duration, $e.clipDurationMs, $decode.Code, $(if ($errors) { $errors } else { 'ohne Fehler' }), $info.H264, $info.Faststart)
+    if ($name -ne 'two-phases') { return }
+    Set-Content -Path (Join-Path $artifacts 'verify-motion-clip.txt') -Value $info.Text -Encoding UTF8
+    $track = Get-Content (Join-Path $home_ "Bewegung/$($e.trackFile)") -Raw | ConvertFrom-Json
+    $first = if ($track.points.Count -gt 0) { $track.points[0].offsetMs / 1000 } else { [double]::NaN }
+    $visible = MotionInClip $path
+    Check 'Spur two-phases' ([math]::Abs($first - 5) -le 1 -and [math]::Abs($first - $visible) -le 0.5) (
+        'erster Rahmen bei {0:F1} s Clipzeit (5 ± 1), Bewegung im Clip ab {1:F2} s, {2} Punkte' -f $first, $visible, $track.points.Count)
+}
+
 # ---------------------------------------------------------------- A: Erkennung
 $home_ = NewHome 'main'
 WriteSettings $home_ $true
@@ -206,6 +269,10 @@ try {
         Check "Bilder $($e.cameraName) $($e.startUtc)" $ok $detail
     }
 
+    # two-phases endet von selbst; moving-box und fmp4-box bewegen sich bis zum Clipende, ihr Ereignis und damit
+    # ihr Clip enden erst mit der Pipeline (B bzw. C).
+    CheckClip 'two-phases'
+
     foreach ($line in LogLines $home_ ': Beginn [0-9a-f-]{36} ') {
         $camera = [regex]::Match($line, 'Bewegung (\S+): Beginn').Groups[1].Value
         $seq = [regex]::Match($line, 'Segment (\d+) ').Groups[1].Value
@@ -232,6 +299,7 @@ try {
     $ms = ((LogTime $stopped[-1]) - (LogTime $reload)).TotalMilliseconds
     $gone = -not (Get-Process -Id $boxPid -ErrorAction SilentlyContinue)
     Check 'Erkennung einer Kamera aus' ($ms -le 3000 -and $gone) ('{0:F0} ms bis Pipeline gestoppt, ffmpeg {1} beendet: {2}' -f $ms, $boxPid, $gone)
+    CheckClip 'moving-box'
 
     # ------------------------------------------------------------ C: globaler Schalter aus
     $before = FfmpegChildren $app.Id
@@ -244,6 +312,7 @@ try {
     $ms = ((LogTime $lastStop) - (LogTime $reload)).TotalMilliseconds
     $left = FfmpegChildren $app.Id
     Check 'Globaler Schalter aus' ($ms -le 3000 -and $left.Count -eq 0) ('{0:F0} ms bis zur letzten Pipeline, ffmpeg vorher {1}, nachher {2}' -f $ms, $before.Count, $left.Count)
+    CheckClip 'fmp4-box'
 
     # ------------------------------------------------------------ D: Standby / Resume
     WriteSettings $home_ $true

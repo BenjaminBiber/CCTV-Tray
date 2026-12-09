@@ -55,6 +55,16 @@ public class MotionFfmpegArgumentsTests
     }
 
     [Fact]
+    public void Remux_CopiesVideoWithoutAudio_WithFaststart()
+    {
+        Assert.Equal(
+            ["-hide_banner", "-loglevel", "error", "-nostats", "-f", "mpegts", "-i", "pipe:0",
+             "-map", "0:v:0", "-c", "copy", "-an", "-movflags", "+faststart", "-f", "mp4", "-y", @"C:\x\clip.mp4.part"],
+            MotionFfmpegArguments.Remux(@"C:\x\clip.mp4.part"));
+        Assert.Equal("mp4", MotionFfmpegArguments.Remux("clip.mp4", fragmentedMp4: true)[5]);
+    }
+
+    [Fact]
     public void Grab_NegativeOffset_IsClampedToZero()
     {
         var args = MotionFfmpegArguments.Grab(TimeSpan.FromSeconds(-2), "full.jpg", null);
