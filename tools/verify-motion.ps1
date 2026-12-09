@@ -6,7 +6,8 @@
     Voraussetzung: dotnet build CctvTray.slnx -c Debug, tools/fetch-ffmpeg.ps1. Fehlen die Clips, ruft das Skript
     tools/make-motion-clips.ps1 auf. Ablauf mit eigenem CCTVTRAY_HOME und geschlossenem Flyout:
 
-      A  Alle Clips als Kameras mit Erkennung an (zone-only mit Zone oben links, fmp4-box als fragmentiertes MP4)
+      A  Alle Clips als Kameras mit Erkennung an (zone-only mit Zone oben links, fmp4-box als fragmentiertes MP4,
+         tiny-box mit Empfindlichkeit 10, sonst 5)
          plus eine Offline-Kamera; die App
          liefert die Clips selbst aus (--dev-serve-folder). 20 s nach Clipstart wird der Dekoder von still-noise
          abgeschossen. Danach: Ereignisse je Clip, two-phases genau eins mit Beginn 10 ± 3 s nach Clipstart, Bilder
@@ -39,7 +40,7 @@ $exe = Join-Path $root 'src/CctvTray.App/bin/Debug/net10.0-windows/CCTVTray.exe'
 $clips = Join-Path $root 'artifacts/motion-clips'
 $artifacts = Join-Path $root 'artifacts'
 if (-not (Test-Path $exe)) { throw "App fehlt unter $exe – zuerst dotnet build CctvTray.slnx -c Debug" }
-if (-not (Test-Path (Join-Path $clips 'fmp4-box/index.m3u8'))) {
+if (-not (Test-Path (Join-Path $clips 'tiny-box/index.m3u8'))) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'make-motion-clips.ps1')
     if ($LASTEXITCODE -ne 0) { throw 'make-motion-clips.ps1 fehlgeschlagen' }
 }
@@ -79,14 +80,14 @@ function NewHome([string]$tag) {
     $dir
 }
 
-$clipNames = @('still-noise', 'light-ramp', 'moving-box', 'small-box', 'zone-only', 'two-phases', 'fmp4-box')
+$clipNames = @('still-noise', 'light-ramp', 'moving-box', 'small-box', 'tiny-box', 'zone-only', 'two-phases', 'fmp4-box')
 $cameras = @($clipNames + 'offline' | ForEach-Object {
     # Kein „$zones = if …“: PowerShell entrollt das Array dabei zu $null bzw. zum einzelnen Element.
     $zones = @()
     if ($_ -eq 'zone-only') { $zones = @(@{ x = 0; y = 0; width = 0.35; height = 0.35 }) }
     [ordered]@{
         id = [guid]::NewGuid().ToString(); name = $_; streamUrl = "http://127.0.0.1:$Port/$_/live.m3u8"; enabled = $true
-        motion = [ordered]@{ enabled = $true; sensitivity = 5; ignoreZones = $zones }
+        motion = [ordered]@{ enabled = $true; sensitivity = $(if ($_ -eq 'tiny-box') { 10 } else { 5 }); ignoreZones = $zones }
     }
 })
 
@@ -178,7 +179,7 @@ try {
     if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
 
     $events = Events $home_
-    $expect = [ordered]@{ 'moving-box' = '>=1'; 'fmp4-box' = '>=1'; 'small-box' = '>=1'; 'two-phases' = '1'; 'still-noise' = '0'; 'light-ramp' = '0'; 'zone-only' = '0'; 'offline' = '0' }
+    $expect = [ordered]@{ 'moving-box' = '>=1'; 'fmp4-box' = '>=1'; 'small-box' = '>=1'; 'tiny-box' = '>=1'; 'two-phases' = '1'; 'still-noise' = '0'; 'light-ramp' = '0'; 'zone-only' = '0'; 'offline' = '0' }
     foreach ($name in $expect.Keys) {
         $count = @($events | Where-Object { $_.cameraName -eq $name }).Count
         $ok = if ($expect[$name] -eq '>=1') { $count -ge 1 } else { $count -eq [int]$expect[$name] }

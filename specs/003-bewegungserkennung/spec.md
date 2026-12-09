@@ -105,7 +105,7 @@ in die Einzelansicht dieser Kamera.
 ### Functional Requirements
 
 - **FR-201**: Jede Kamera MUSS die Einstellung „Bewegung erkennen“ haben (Standard aus), dazu die Empfindlichkeit 1–10 (Standard 5) und bis zu 8 Ignorier-Zonen (Rechtecke in relativen Koordinaten).
-- **FR-202**: Für Kameras mit eingeschalteter Erkennung MUSS die App den Stream auch bei geschlossenem Monitor lesen und analysieren: niedrigste angebotene Variante, Analyse mit höchstens 2 Bildern pro Sekunde in geringer Auflösung, Dekodierung per Prozessor (Hardware-Dekodierung belegte mehr als das Doppelte des Speicherziels aus SC-203).
+- **FR-202**: Für Kameras mit eingeschalteter Erkennung MUSS die App den Stream auch bei geschlossenem Monitor lesen und analysieren: niedrigste angebotene Variante, Analyse mit höchstens 2 Bildern pro Sekunde in geringer Auflösung (320×180), Dekodierung per Prozessor (Hardware-Dekodierung belegte mehr als das Doppelte des Speicherziels aus SC-203).
 - **FR-203**: Die Erkennung MUSS Lichtwechsel, Bildrauschen und Ignorier-Zonen berücksichtigen (siehe Edge Cases) und Bewegung erst melden, wenn sie in mindestens 2 aufeinanderfolgenden Analysebildern auftritt.
 - **FR-204**: Bei Bewegung MUSS die Kachel einen roten Rahmen und ein blinkendes OSD-`MOTION` zeigen, bis 5 s nach Ende der Bewegung.
 - **FR-205**: Ist der Monitor offen und hat der Nutzer 60 s nichts bedient, MUSS die Ansicht auf die Kamera mit Bewegung umschalten. Nach 30 s Ruhe kehrt sie in den vorherigen Zustand zurück; Wechselregeln laut US1.

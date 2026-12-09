@@ -12,7 +12,7 @@ public class MotionFfmpegArgumentsTests
         Assert.Equal(
             ["-hide_banner", "-loglevel", "error", "-nostats", "-thread_type", "slice",
              "-probesize", "100000", "-analyzeduration", "500000", "-f", "mpegts", "-i", "pipe:0", "-an",
-             "-vf", "fps=2,scale=160:90:flags=area,format=gray", "-f", "rawvideo", "pipe:1"],
+             "-vf", "fps=2,scale=320:180:flags=area,format=gray", "-f", "rawvideo", "pipe:1"],
             args);
     }
 
@@ -29,7 +29,7 @@ public class MotionFfmpegArgumentsTests
     [Fact]
     public void Decoder_FrameSizeMatchesDetector()
     {
-        Assert.Equal(14_400, MotionDetector.FrameSize);
+        Assert.Equal(57_600, MotionDetector.FrameSize);
         Assert.Equal(TimeSpan.FromMilliseconds(500), MotionFfmpegArguments.FrameInterval);
     }
 
