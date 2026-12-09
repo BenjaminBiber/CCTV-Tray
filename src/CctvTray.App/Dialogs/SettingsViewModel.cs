@@ -26,7 +26,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         SequencerSeconds = current.Playback.SequencerSeconds;
         Hotkey = current.Hotkey;
         SnapshotFolder = current.SnapshotFolder ?? "";
+        MotionAutoOpen = current.Motion.AutoOpen;
+        MotionAutoSwitch = current.Motion.AutoSwitch;
     }
+
+    /// <summary>„Bei Bewegung Monitor öffnen“.</summary>
+    [ObservableProperty]
+    public partial bool MotionAutoOpen { get; set; }
+
+    /// <summary>„Bei Bewegung auf Kamera umschalten“.</summary>
+    [ObservableProperty]
+    public partial bool MotionAutoSwitch { get; set; }
 
     /// <summary>Gespeichert; der Dialog schließt sich.</summary>
     public event EventHandler? Saved;
@@ -75,6 +85,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             },
             Hotkey = Hotkey.Trim(),
             SnapshotFolder = string.IsNullOrWhiteSpace(SnapshotFolder) ? null : SnapshotFolder.Trim(),
+            Motion = current.Motion with { AutoOpen = MotionAutoOpen, AutoSwitch = MotionAutoSwitch },
         };
 
         var errors = SettingsValidator.Validate(updated);

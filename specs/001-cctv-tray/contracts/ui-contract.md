@@ -19,7 +19,8 @@
    Nur während des Sendens (Zustand `Live`) ersetzen zwei Einträge diesen: **Senden stoppen** (fett) – `stop_circle` und
    **Stream-Link kopieren** (legt `http://<LAN-IP>:<Port>/live/<Token>/index.m3u8` in die Zwischenablage) – `link`.
 5. **Darstellung** ▸ – `palette`; darin Farb-Look ▸ (●) Original / ( ) Schwarz-Weiß / ( ) Grünstich (Phosphor); ☑ OSD; ☑ Scanlines; ☑ Wölbung & Vignette; ☑ Flimmern
-6. **Einstellungen…** (Nachlauf, Neuversuch, Sequencer-Intervall, Hotkey, Snapshot-Ordner) – `settings`
+   ☑ **Bewegungserkennung** (globaler Schalter `motion.enabled`, specs/003 FR-207) – `directions_run`
+6. **Einstellungen…** (Nachlauf, Neuversuch, Sequencer-Intervall, Hotkey, Snapshot-Ordner, ☑ „Bei Bewegung Monitor öffnen“, ☑ „Bei Bewegung auf Kamera umschalten“) – `settings`
 7. ☐ **Autostart mit Windows** – `rocket_launch`
 8. ─────
 9. **Konfiguration öffnen** (öffnet `settings.json` mit dem Standard-Editor) – `folder_open`
@@ -71,6 +72,16 @@ Aufbau (Stil in `Themes/Retro.xaml`, gilt für das Menü und alle Untermenüs):
 
 Die Knöpfe blenden sich nach 3 s ohne Mausbewegung aus und erscheinen bei Bewegung wieder (FR-026).
 
+### Bewegung (specs/003 FR-204–FR-206)
+
+- Kachel mit Bewegung: Klasse `motion` → roter Rahmen und `MOTION` im OSD unten rechts, blinkend 1 Hz
+  (bei `prefers-reduced-motion` ohne Blinken); verschwindet mit `motion.state active:false` (5 s nach Ende der Bewegung).
+- Offener Monitor, 60 s ohne Klick/Taste/Kontextmenü: Einzelansicht der Kamera; nach 30 s Ruhe zurück zur vorherigen Ansicht.
+  Eine andere Kamera übernimmt erst nach ≥ 5 s Verweildauer. Bedienung beendet die automatische Ansicht.
+- Geschlossener Monitor: öffnet ohne Fokuswechsel in der Einzelansicht und schließt nach 30 s Ruhe, sofern nicht bedient
+  oder angeheftet; danach 120 s Abklingzeit je Kamera. Nicht bei Vollbild, Präsentation oder „Nicht stören“.
+- Debug: `--dev-motion-busy` (Vollbild simulieren), `--dev-motion-interact` (Bedienung simulieren, an die laufende Instanz weitergeleitet).
+
 Icons im Rahmen: Google Material Icons, lokal gebündelt (`wwwroot/fonts/MaterialIcons-Regular.ttf`), als `<span class="material-icons">name</span>`; keine Emojis.
 
 ## Flyout – Tastatur (wenn das Flyout den Fokus hat)
@@ -103,4 +114,4 @@ Icons im Rahmen: Google Material Icons, lokal gebündelt (`wwwroot/fonts/Materia
 ## OSD-Texte (englisch, Großbuchstaben)
 
 `CAM 01 <NAME>` · `08.12.2026 14:03:27` · `● REC` · `CONNECTING…` · `NO SIGNAL` · `NO CAMERA` ·
-`NO CAMERAS` · `SEQ` · `SNAPSHOT SAVED` · `SNAPSHOT FAILED` · `AUDIO ON`
+`NO CAMERAS` · `SEQ` · `SNAPSHOT SAVED` · `SNAPSHOT FAILED` · `AUDIO ON` · `MOTION`

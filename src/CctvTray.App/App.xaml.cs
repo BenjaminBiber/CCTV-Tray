@@ -110,6 +110,8 @@ public partial class App : Application
         menu.CopyLinkRequested += (_, _) => CopyStreamLink();
         menu.SettingsRequested += (_, _) => OpenSettings();
         menu.AutostartToggled += (_, enabled) => SetAutostart(enabled);
+        menu.IsMotionEnabled = () => _settings.Current.Motion.Enabled;
+        menu.MotionToggled += (_, enabled) => SaveMotionEnabled(enabled);
         menu.OpenConfigRequested += (_, _) => OpenConfigFile();
         menu.ReloadConfigRequested += (_, _) => ReloadConfig();
         menu.UpdatesRequested += (_, _) => _ = _updates.CheckAsync(manual: true);
@@ -650,6 +652,22 @@ public partial class App : Application
             _tray.ShowNotification("Darstellung", ex is InvalidOperationException
                 ? ex.Message
                 : "Die Darstellung konnte nicht gespeichert werden.");
+        }
+    }
+
+    private void SaveMotionEnabled(bool enabled)
+    {
+        try
+        {
+            // Save löst Changed aus; die Bewegungserkennung startet bzw. stoppt daraufhin ihre Pipelines.
+            var current = _settings.Current;
+            _settings.Save(current with { Motion = current.Motion with { Enabled = enabled } });
+            _logger.LogInformation("motion.enabled = {Enabled} gespeichert", enabled);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(ex, "Bewegungserkennung konnte nicht umgeschaltet werden");
+            _tray.ShowNotification("Bewegungserkennung", "Die Einstellung konnte nicht gespeichert werden.");
         }
     }
 
