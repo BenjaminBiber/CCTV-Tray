@@ -19,7 +19,7 @@ Und die eigene Webcam lässt sich mit einem Klick ins lokale Netz senden.
 > **English summary** – CCTV Tray is a small Windows tray app that turns your HLS webcams into a retro
 > surveillance monitor: click the tray icon and a flyout pops up in the bottom-right corner with a grid of
 > live feeds, on-screen display, scanlines, CRT curvature and a proper *NO SIGNAL* when a camera drops out.
-> Single view, sequencer, snapshots, stream discovery on web pages, streaming your own webcam to the LAN,
+> Single view, sequencer, snapshots, motion detection, stream discovery on web pages, streaming your own webcam to the LAN,
 > global hotkey, autostart and auto-update are included. Windows 10/11, .NET 10, MIT licensed.
 
 ![CCTV Tray: vier Kanäle im Raster, einer davon ohne Signal](docs/screenshots/hero.png)
@@ -31,6 +31,7 @@ Und die eigene Webcam lässt sich mit einem Klick ins lokale Netz senden.
 - [Installation](#installation)
 - [Bedienung](#bedienung)
 - [Eigene Kamera streamen](#eigene-kamera-streamen)
+- [Bewegungserkennung](#bewegungserkennung)
 - [Konfiguration](#konfiguration)
 - [Entwicklung](#entwicklung)
 - [Architektur](#architektur)
@@ -46,6 +47,8 @@ Und die eigene Webcam lässt sich mit einem Klick ins lokale Netz senden.
 - **Snapshot** – speichert das aktuelle Bild als PNG.
 - **Streams erkennen** – Webseite angeben, die App sammelt die HLS-Playlists ein, die die Seite lädt.
 - **Eigene Kamera streamen** – die eigene Webcam als HLS-Stream im lokalen Netz bereitstellen, geschützt durch einen geheimen Link.
+- **Bewegungserkennung** – überwachte Kameras laufen im Hintergrund mit; bei Bewegung roter Rahmen, `MOTION` im OSD,
+  Umschalten auf die Kamera und ein Verlauf mit Vorschaubildern. Empfindlichkeit und Ignorier-Zonen je Kamera.
 - **Sparsam** – nach dem Schließen läuft ein Nachlauf, danach werden Streams gestoppt und die WebView eingefroren.
 - **Komfort** – globaler Hotkey, Autostart mit Windows, Anpinnen, Größe ziehen, Auto-Update.
 
@@ -75,7 +78,7 @@ Updates kommen automatisch aus GitHub Releases; „Nach Updates suchen“ im Tra
 ## Bedienung
 
 Linksklick aufs Tray-Icon öffnet und schließt das Flyout, Rechtsklick zeigt das Menü
-(Monitor, Kameras, eigene Kamera streamen, Darstellung, Einstellungen, Autostart, Konfiguration, Updates, Über, Beenden).
+(Monitor, Kameras, eigene Kamera streamen, Bewegungserkennung, Bewegungen, Darstellung, Einstellungen, Autostart, Konfiguration, Updates, Über, Beenden).
 In der Einzelansicht blendet eine Mausbewegung die Bedienleiste ein (Anpinnen, Einstellungen, Schließen,
 Ton, Sequencer, Snapshot).
 
@@ -129,6 +132,59 @@ Dialog den nächsten freien an.
   verlieren das Bild. Das ist der Weg, einen weitergegebenen Link zurückzuziehen.
 - Die Übertragung läuft über HTTP ohne Verschlüsselung: Der Token schützt vor zufälligem Zugriff, nicht vor
   Mitlesen im eigenen Netz.
+
+## Bewegungserkennung
+
+CCTV Tray erkennt Bewegung per Bildvergleich – eine Ziege, ein Mensch und ein Auto gelten gleichermaßen als
+Bewegung (keine Objekterkennung). Das Dekodieren übernimmt das mitgelieferte ffmpeg.
+
+**Einschalten**
+
+Tray-Menü → **Kameras verwalten…** → Kamera bearbeiten → Abschnitt **Bewegung** → **Bewegung erkennen**
+(Standard aus). Überwachte Kameras laufen auch bei geschlossenem Monitor im Hintergrund weiter. Der Haken
+**Bewegungserkennung** im Tray-Menü pausiert die Erkennung für alle Kameras auf einmal.
+
+**Empfindlichkeit und Zonen**
+
+- **Empfindlichkeit** 1 (Niedrig) bis 10 (Hoch), Standard 5. Niedriger wählen, wenn Gras, Regen oder Rauschen bei
+  Nacht Meldungen auslösen.
+- **Zonen bearbeiten…** zeigt ein aktuelles Standbild der Kamera. Darin bis zu 8 Rechtecke aufziehen, in denen keine
+  Bewegung gemeldet wird – etwa die eingeblendete Uhrzeit, Baumkronen oder eine Straße. Ecken ziehen ändert die
+  Größe, `Entf` löscht die gewählte Zone.
+- Lichtwechsel (Wolke, Tag/Nacht, Infrarot-Umschaltung) gilt nicht als Bewegung; gemeldet wird erst, wenn sich in
+  zwei aufeinanderfolgenden Analysebildern etwas bewegt.
+
+![Zonen-Editor mit einer Ignorier-Zone (Prüfclip)](docs/screenshots/motion-zones.png)
+
+**Was bei Bewegung passiert**
+
+- Die Kachel bekommt einen roten Rahmen und ein blinkendes `MOTION`, bis 5 s nach Ende der Bewegung.
+- **Monitor offen:** Die Ansicht schaltet in die Einzelansicht der Kamera und kehrt nach 30 s ohne Bewegung zurück.
+  Hat man in den letzten 60 s selbst geklickt oder getippt, wird nur markiert. Bewegt sich eine andere überwachte
+  Kamera, wechselt die Ansicht nach mindestens 5 s dorthin.
+- **Monitor zu:** Das Flyout öffnet sich in der Einzelansicht, ohne dem aktiven Fenster den Fokus zu nehmen, und
+  schließt sich nach 30 s Ruhe wieder – außer man hat es bedient oder angepinnt. Bei Vollbild-Anwendungen und
+  „Nicht stören“ bleibt es zu; dieselbe Kamera öffnet es frühestens 2 min nach dem letzten automatischen Schließen
+  erneut.
+- Beides lässt sich unter **Einstellungen** abschalten: „Bei Bewegung Monitor öffnen“ und
+  „Bei Bewegung auf Kamera umschalten“.
+
+**Verlauf**
+
+Tray-Menü → **Bewegungen…** listet alle Ereignisse, neueste zuerst, mit Vorschaubild, Kamera, Zeit und Dauer,
+filterbar nach Kamera. Doppelklick öffnet das Bild (volle Auflösung, ohne CRT-Effekte) in der Bildanzeige,
+**Kamera anzeigen** öffnet den Monitor auf dieser Kamera, **Alle löschen** leert den Verlauf nach Rückfrage. Die
+Bilder liegen unter `Bilder\CCTV Tray\Bewegung`; Ereignisse älter als 7 Tage oder über 500 MB löscht die App beim
+Start und stündlich (beides in den Einstellungen änderbar).
+
+![Fenster „Bewegungen“ (Prüfbilder)](docs/screenshots/motion-list.png)
+
+**Ressourcen**
+
+Jede überwachte Kamera lädt dauerhaft die kleinste angebotene Stream-Variante und dekodiert sie per Prozessor mit
+höchstens 2 Analysebildern pro Sekunde. Gemessen: etwa 0,2 % CPU und rund 75 MB Arbeitsspeicher je 1080p-Kamera
+(i7-14700). Die Netzlast entspricht dem Stream selbst, auch bei geschlossenem Monitor. Ab 5 überwachten Kameras
+weist der Kameradialog auf die höhere Last hin.
 
 ## Konfiguration
 
