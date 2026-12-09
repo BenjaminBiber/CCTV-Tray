@@ -68,4 +68,17 @@ public class SimulatedLivePlaylistTests
         Assert.Equal(7, live.Segments[^1].Sequence);
         Assert.False(live.EndList);
     }
+
+    [Fact]
+    public void Loop_RepeatsClipWithDiscontinuityAndRisingSequence()
+    {
+        var text = SimulatedLivePlaylist.Build(Vod(4), TimeSpan.FromSeconds(20.5), loop: true);
+        var live = HlsPlaylistParser.Parse(text, Base)!;
+
+        Assert.Equal([4L, 5L, 6L, 7L, 8L, 9L], live.Segments.Select(s => s.Sequence));
+        Assert.Equal(new Uri(Base, "seg_000.ts"), live.Segments[0].Uri);
+        Assert.Equal(new Uri(Base, "seg_001.ts"), live.Segments[^1].Uri);
+        Assert.Equal(1, text.Split("#EXT-X-DISCONTINUITY\n").Length - 1);
+        Assert.False(live.EndList);
+    }
 }
