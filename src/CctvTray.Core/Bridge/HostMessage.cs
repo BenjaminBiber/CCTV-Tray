@@ -16,6 +16,8 @@ namespace CctvTray.Core.Bridge;
 [JsonDerivedType(typeof(ViewToggleMessage), "view.toggle")]
 [JsonDerivedType(typeof(SnapshotSavedMessage), "snapshot.saved")]
 [JsonDerivedType(typeof(SnapshotFailedMessage), "snapshot.failed")]
+[JsonDerivedType(typeof(MotionStateMessage), "motion.state")]
+[JsonDerivedType(typeof(MotionViewMessage), "motion.view")]
 public abstract record HostMessage
 {
     /// <summary>Protokollversion, immer <see cref="BridgeProtocol.Version"/>.</summary>

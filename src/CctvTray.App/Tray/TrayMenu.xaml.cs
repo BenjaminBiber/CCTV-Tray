@@ -48,6 +48,12 @@ public partial class TrayMenu
     /// <summary>Häkchen „Autostart mit Windows“ umgeschaltet; Argument ist der neue Zustand.</summary>
     public event EventHandler<bool>? AutostartToggled;
 
+    /// <summary>Häkchen „Bewegungserkennung“ umgeschaltet; Argument ist der neue Zustand.</summary>
+    public event EventHandler<bool>? MotionToggled;
+
+    /// <summary>Liest den Schalter „Bewegungserkennung“ beim Öffnen des Menüs; ohne Setzen bleibt er sichtbar aus.</summary>
+    public Func<bool>? IsMotionEnabled { get; set; }
+
     /// <summary>„Konfiguration öffnen“.</summary>
     public event EventHandler? OpenConfigRequested;
 
@@ -117,8 +123,11 @@ public partial class TrayMenu
     private void OnOpened(object sender, RoutedEventArgs e)
     {
         AutostartItem.IsChecked = _isAutostartEnabled();
+        MotionItem.IsChecked = IsMotionEnabled?.Invoke() ?? false;
         ShowAppearance(_getAppearance());
     }
+
+    private void OnMotion(object sender, RoutedEventArgs e) => MotionToggled?.Invoke(this, MotionItem.IsChecked);
 
     private void ShowAppearance(AppearanceSettings appearance)
     {

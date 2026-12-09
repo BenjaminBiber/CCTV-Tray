@@ -78,6 +78,32 @@
   display: block;
 }
 
+/* Bewegung (specs/003 FR-204): roter Rahmen und blinkendes MOTION, 1 Hz. */
+.osd-motion {
+  display: none;
+  color: #f22;
+  animation: osd-rec-blink 1s steps(1, end) infinite;
+}
+
+.tile.motion .osd-motion {
+  display: block;
+}
+
+.tile.motion::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: max(2px, 0.8cqmin) solid #e01818;
+  box-shadow: inset 0 0 1.5cqmin rgba(255, 24, 24, 0.55);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .osd-motion {
+    animation: none;
+  }
+}
+
 /* OSD abschaltbar über fx-osd; Statusmeldungen bleiben sichtbar. */
 body:not(.fx-osd) .osd {
   display: none;
