@@ -28,6 +28,28 @@ public class BridgeProtocolTests
     }
 
     [Fact]
+    public void MotionMessagesSerialize()
+    {
+        Assert.Equal(
+            $$$"""{"type":"motion.state","v":1,"cameraId":"{{{CameraId}}}","active":true,"box":{"x":0.1,"y":0.2,"width":0.3,"height":0.4}}""",
+            BridgeProtocol.Serialize(new MotionStateMessage(CameraId, true, new Core.Motion.MotionBox(0.1, 0.2, 0.3, 0.4))));
+        Assert.Equal(
+            $$"""{"type":"motion.state","v":1,"cameraId":"{{CameraId}}","active":false}""",
+            BridgeProtocol.Serialize(new MotionStateMessage(CameraId, false, null)));
+        Assert.Equal(
+            $$"""{"type":"motion.view","v":1,"action":"select","cameraId":"{{CameraId}}"}""",
+            BridgeProtocol.Serialize(new MotionViewMessage("select", CameraId)));
+        Assert.Equal("""{"type":"motion.view","v":1,"action":"restore"}""", BridgeProtocol.Serialize(new MotionViewMessage("restore", null)));
+    }
+
+    [Fact]
+    public void ParsesUserInteraction()
+    {
+        AssertParsed<UserInteractionMessage>("""{"v":1,"type":"user.interaction","kind":"key"}""", m => Assert.Equal("key", m.Kind));
+        AssertParsed<UserInteractionMessage>("""{"v":1,"type":"user.interaction"}""", m => Assert.Null(m.Kind));
+    }
+
+    [Fact]
     public void ConfigMessageContainsCamerasAppearanceAndPlayback()
     {
         var message = new ConfigMessage(

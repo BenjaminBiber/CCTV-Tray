@@ -14,6 +14,7 @@ namespace CctvTray.Core.Bridge;
 [JsonDerivedType(typeof(CamerasManageMessage), "cameras.manage")]
 [JsonDerivedType(typeof(FlyoutCloseMessage), "flyout.close")]
 [JsonDerivedType(typeof(LogMessage), "log")]
+[JsonDerivedType(typeof(UserInteractionMessage), "user.interaction")]
 public abstract record WebMessage
 {
     /// <summary>Protokollversion, immer <see cref="BridgeProtocol.Version"/>.</summary>
