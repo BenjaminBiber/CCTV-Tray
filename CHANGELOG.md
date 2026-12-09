@@ -7,6 +7,13 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Bewegungserkennung** findet kleinere, entfernte Objekte: Analyse in 320×180 statt 160×90, Empfindlichkeit 10
+  verlangt nur noch 0,1 % Bildfläche (bei 1080p etwa 45 × 45 px, bisher 0,2 %); Stufe 5 und darunter unverändert.
+  Gezählt wird die größte zusammenhängende geänderte Fläche, damit verstreutes Rauschen (Regen, Schnee,
+  Kompressionsartefakte) keine Meldung auslöst.
+
 ## [0.3.1] - 2026-12-09
 
 ### Fixed
