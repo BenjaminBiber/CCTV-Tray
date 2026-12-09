@@ -7,6 +7,37 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### Added
+
+- **Bewegungserkennung:** Überwachte Kameras laufen im Hintergrund mit; das mitgelieferte ffmpeg dekodiert die
+  kleinste angebotene Stream-Variante (höchstens 2 Analysebilder pro Sekunde, per Prozessor) und ein Bildvergleich
+  meldet Bewegung. Einschalten je Kamera unter „Kameras verwalten…“ → Abschnitt „Bewegung“ (Standard aus), der
+  Haken „Bewegungserkennung“ im Tray-Menü pausiert alle Kameras. Lichtwechsel gelten nicht als Bewegung.
+- **Markierung:** Die Kachel bekommt einen roten Rahmen und ein blinkendes `MOTION`, bis 5 s nach Ende der Bewegung.
+- **Umschalten und automatisches Öffnen:** Bei offenem Monitor schaltet die Ansicht in die Einzelansicht der
+  bewegten Kamera und kehrt nach 30 s Ruhe zurück; bei geschlossenem Monitor öffnet sich das Flyout ohne
+  Fokusklau und schließt sich nach 30 s Ruhe wieder. Bei Bedienung durch den Nutzer, Vollbild-Anwendungen und
+  „Nicht stören“ wird nur markiert bzw. nicht geöffnet. Beides ist in den Einstellungen abschaltbar.
+- **Zonen:** Der Zonen-Editor zeigt ein Standbild der Kamera; darin lassen sich bis zu 8 Ignorier-Zonen aufziehen,
+  dazu Empfindlichkeit von 1 bis 10 je Kamera.
+- **Verlauf:** Tray-Menü → „Bewegungen…“ listet alle Ereignisse mit Vorschaubild, Kamera, Zeit und Dauer, filterbar
+  nach Kamera; Bild öffnen, Kamera anzeigen, alle löschen. Bilder liegen unter `Bilder\CCTV Tray\Bewegung`,
+  Ereignisse älter als 7 Tage oder über 500 MB werden automatisch gelöscht.
+- **README-Kapitel „Bewegungserkennung“** mit Prüfbildern.
+
+### Changed
+
+- Neue Einstellungsabschnitte für Bewegung sind optional mit Standardwerten; `schemaVersion` bleibt 2,
+  vorhandene Konfigurationen funktionieren unverändert.
+
+### Fixed
+
+- Fragmentierte MP4-Segmente (`#EXT-X-MAP`) der Referenzkameras werden für die Analyse korrekt dekodiert.
+- Speicherzuwachs und verwaiste ffmpeg-Prozesse bei der Bewegungsanalyse behoben; Dekodierung per Prozessor statt
+  Grafikchip senkt den Arbeitsspeicher je Kamera auf rund 75 MB.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
