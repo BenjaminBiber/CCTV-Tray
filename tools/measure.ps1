@@ -13,9 +13,16 @@
 #   (Grundlinie), schaltet sie per „Konfiguration neu laden“ für alle Kameras ein und misst nach 15 s Anlauf über
 #   MotionSeconds CPU (ffmpeg-Dekoder + Mehrverbrauch CCTVTray) und zusätzlichen privaten Arbeitsspeicher je Kamera.
 #   Ergebnis in artifacts/measure-motion.md, Ziele ≤ 5 % CPU und ≤ 80 MB je Kamera.
+# Dauertest (specs/003 V40): powershell -ExecutionPolicy Bypass -File tools/measure.ps1 -Soak [-SoakMinutes 30]
+#   startet die App mit geschlossenem Flyout und 3 überwachten Prüfclip-Kameras (moving-box, two-phases, fmp4-box als
+#   endlose Schleife über --dev-serve-folder, <clip>/loop.m3u8), nimmt alle 15 s den privaten Arbeitssatz von App und
+#   Dekodern auf und vergleicht jede Minute ab Minute 6 mit Minute 5 (Fehler bei > 20 % Zuwachs). Nach dem Beenden
+#   darf kein ffmpeg aus dem Programmordner übrig sein. Ergebnis in artifacts/measure-soak.md.
 param(
     [switch]$Stream,
     [switch]$Motion,
+    [switch]$Soak,
+    [int]$SoakMinutes = 30,
     [string[]]$MotionStreams = @(
         'https://hofkamera.weidezaun.net/hls/cam1/index.m3u8',
         'https://hofkamera.weidezaun.net/hls/cam2/index.m3u8'),
@@ -109,6 +116,95 @@ if ($Stream) {
     ) -join "`n"
     Write-Host $md
     Set-Content -Path (Join-Path $artifacts 'measure-stream.md') -Value $md -Encoding UTF8
+    Write-Host ($(if ($ok) { 'PASS' } else { 'FAIL' }))
+    if ($ok) { Remove-Item -Recurse -Force $home_ -ErrorAction SilentlyContinue } else { Write-Host "Log: $home_\logs" }
+    exit ($(if ($ok) { 0 } else { 1 }))
+}
+
+if ($Soak) {
+    $exePath = (Resolve-Path $exe).Path
+    if (Get-Process CCTVTray -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exePath }) { throw 'Es läuft bereits eine Instanz dieses Builds.' }
+    $clips = Join-Path $root 'artifacts/motion-clips'
+    if (-not (Test-Path (Join-Path $clips 'fmp4-box/index.m3u8'))) {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'make-motion-clips.ps1')
+        if ($LASTEXITCODE -ne 0) { throw 'make-motion-clips.ps1 fehlgeschlagen' }
+    }
+    $ffmpegDir = (Resolve-Path (Join-Path (Split-Path -Parent $exePath) 'Tools/ffmpeg')).Path
+    $soakPort = 47133
+    $soakClips = 'moving-box', 'two-phases', 'fmp4-box'
+    $soakCameras = @($soakClips | ForEach-Object {
+        [ordered]@{ id = [guid]::NewGuid().ToString(); name = $_.ToUpperInvariant(); streamUrl = "http://127.0.0.1:$soakPort/$_/loop.m3u8"
+            enabled = $true; motion = [ordered]@{ enabled = $true; sensitivity = 5 } }
+    })
+    # Flyout bleibt zu: Erkennung läuft nur im Hintergrund.
+    [ordered]@{ schemaVersion = 2; cameras = $soakCameras; motion = [ordered]@{ enabled = $true; autoOpen = $false; autoSwitch = $false } } |
+        ConvertTo-Json -Depth 6 | Set-Content -Path (Join-Path $home_ 'settings.json') -Encoding UTF8
+    function SoakLog { Get-ChildItem (Join-Path $home_ 'logs') -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object {
+        $s = [System.IO.File]::Open($_.FullName, 'Open', 'Read', 'ReadWrite')
+        try { (New-Object System.IO.StreamReader($s)).ReadToEnd() } finally { $s.Dispose() } } }
+    function OwnFfmpeg { @(Get-Process ffmpeg -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($ffmpegDir, 'OrdinalIgnoreCase') }) }
+    if ((OwnFfmpeg).Count -gt 0) { throw 'Vor dem Start laufen schon ffmpeg-Prozesse aus diesem Build.' }
+
+    $env:CCTVTRAY_HOME = $home_
+    $app = Start-Process -FilePath $exe -ArgumentList @('--dev-serve-folder', $clips, '--dev-serve-port', $soakPort) -PassThru
+    $env:CCTVTRAY_HOME = $null
+    $samples = New-Object System.Collections.Generic.List[object]
+    $maxDecoders = 0; $minDecoders = [int]::MaxValue
+    try {
+        $start = Get-Date
+        Write-Host "Dauertest $SoakMinutes min mit $($soakCameras.Count) Kameras …"
+        while (((Get-Date) - $start).TotalMinutes -lt $SoakMinutes) {
+            Start-Sleep -Seconds 15
+            if ($app.HasExited) { throw "App wurde während des Dauertests beendet, siehe $home_\logs" }
+            $decIds = @(Get-CimInstance Win32_Process -Filter "Name = 'ffmpeg.exe' AND ParentProcessId = $($app.Id)" | ForEach-Object { [int]$_.ProcessId })
+            $perf = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Property IDProcess, WorkingSetPrivate
+            $appMb = (@($perf | Where-Object { [int]$_.IDProcess -eq $app.Id }) | Measure-Object -Property WorkingSetPrivate -Sum).Sum / 1MB
+            $decMb = (@($perf | Where-Object { $decIds -contains [int]$_.IDProcess }) | Measure-Object -Property WorkingSetPrivate -Sum).Sum / 1MB
+            $minute = [int][math]::Floor(((Get-Date) - $start).TotalMinutes)
+            $samples.Add([pscustomobject]@{ Minute = $minute; App = $appMb; Dec = $decMb; Decoders = $decIds.Count })
+            if ($minute -ge 1) { $maxDecoders = [math]::Max($maxDecoders, $decIds.Count); $minDecoders = [math]::Min($minDecoders, $decIds.Count) }
+        }
+        $log = SoakLog
+        $restarts = ([regex]::Matches($log, 'Pipeline unterbrochen')).Count
+        $events = ([regex]::Matches($log, ': Beginn [0-9a-f-]{36} ')).Count
+    }
+    finally {
+        if (-not $app.HasExited) {
+            $env:CCTVTRAY_HOME = $home_
+            Start-Process -FilePath $exe -ArgumentList '--dev-exit' -Wait
+            $env:CCTVTRAY_HOME = $null
+            if (-not $app.WaitForExit(15000)) { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    Start-Sleep -Seconds 3
+    $orphans = (OwnFfmpeg).Count
+
+    $perMinute = @($samples | Group-Object Minute | ForEach-Object {
+        [pscustomobject]@{ Minute = [int]$_.Name
+            App = ($_.Group | Measure-Object App -Average).Average
+            Total = ($_.Group | ForEach-Object { $_.App + $_.Dec } | Measure-Object -Average).Average } } | Sort-Object Minute)
+    $base = $perMinute | Where-Object Minute -eq 5
+    $later = @($perMinute | Where-Object Minute -gt 5)
+    $worst = $later | Sort-Object Total -Descending | Select-Object -First 1
+    $growth = if ($base -and $worst) { ($worst.Total - $base.Total) / $base.Total * 100 } else { [double]::NaN }
+    $last = $perMinute[-1]
+    $ok = $base -and $later.Count -gt 0 -and $growth -le 20 -and $orphans -eq 0 -and $minDecoders -ge $soakCameras.Count -and $events -gt 0
+    $rows = $perMinute | ForEach-Object { "| {0} | {1:F0} | {2:F0} |" -f $_.Minute, $_.App, $_.Total }
+    $md = @(
+        "| Messung | Wert | Ziel |",
+        "|---|---|---|",
+        ("| Kameras / Dauer | {0} ({1}) / {2} min | 3 / 30 min |" -f $soakCameras.Count, ($soakClips -join ', '), $SoakMinutes),
+        ("| Privater Arbeitssatz App + Dekoder Minute 5 / letzte Minute | {0:F0} MB / {1:F0} MB | – |" -f $base.Total, $last.Total),
+        ("| **Größter Zuwachs ab Minute 5** (Minute {0}) | **{1:F1} %** | ≤ 20 % |" -f $worst.Minute, $growth),
+        ("| Dekoder ab Minute 1 (min / max) | {0} / {1} | {2} |" -f $minDecoders, $maxDecoders, $soakCameras.Count),
+        ("| Ereignisse / Pipeline-Unterbrechungen | {0} / {1} | > 0 / – |" -f $events, $restarts),
+        ("| **Verwaiste ffmpeg nach dem Beenden** | **{0}** | 0 |" -f $orphans),
+        "",
+        "| Minute | App (MB) | App + Dekoder (MB) |",
+        "|---|---|---|"
+    ) + $rows -join "`n"
+    Write-Host $md
+    Set-Content -Path (Join-Path $artifacts 'measure-soak.md') -Value $md -Encoding UTF8
     Write-Host ($(if ($ok) { 'PASS' } else { 'FAIL' }))
     if ($ok) { Remove-Item -Recurse -Force $home_ -ErrorAction SilentlyContinue } else { Write-Host "Log: $home_\logs" }
     exit ($(if ($ok) { 0 } else { 1 }))
