@@ -37,7 +37,7 @@ geladen. Das gilt nur, wenn die WebView dieselbe Variante spielt; sonst lädt si
 - **Dekodierung**: ein langlaufender ffmpeg-Prozess pro Kamera, im vorhandenen `JobObject`, Start/Stopp wie `FfmpegProcess`:
 
   ```text
-  ffmpeg -hide_banner -loglevel error -nostats -hwaccel auto -thread_type slice
+  ffmpeg -hide_banner -loglevel error -nostats -thread_type slice
          -probesize 100000 -analyzeduration 500000 -f mpegts -i pipe:0 -an
          -vf fps=2,scale=160:90:flags=area,format=gray -f rawvideo pipe:1
   ```
@@ -47,6 +47,8 @@ geladen. Das gilt nur, wenn die WebView dieselbe Variante spielt; sonst lädt si
     der Dekoder so viele Frames zurück, wie ein Segment hat, und das Proben wartet beim Start auf ein weiteres
     Segment. Ohne die Optionen lag die Verzögerung vom Segment-Eintreffen bis zum Ereignis bei 2–2,5 s, mit ihnen
     kommen die Frames eines Segments wenige Millisekunden nach dem Schreiben.
+  - Dekodiert wird per Prozessor, ohne `-hwaccel`: Bei 160×90 Grau mit 2 fps bringt der Grafikchip kaum etwas, belegte
+    aber mit zwei 1080p-Kameras 187 MB je Kamera (Software: 76 MB, 0,17 % CPU auf i7-14700). Entscheidung CCTV-F0002.
   - Bei `Discontinuity` oder Stream-Neustart wird ffmpeg neu gestartet und der Detektor zurückgesetzt.
   - Nach einem Fehler startet die Pipeline mit Backoff (1 s, verdoppelt bis 30 s) neu und setzt nach dem zuletzt
     verarbeiteten Segment fort, damit das Playlist-Fenster nicht erneut analysiert wird. Ein Dekoder, der von
@@ -145,7 +147,7 @@ den `StreamHttpServer` aus specs/002 im Debug-Modus `--dev-serve-folder`.
 ## Constitution Check
 
 - **I**: Markierung im Retro-Stil (OSD `MOTION`); Ereignisbilder sind Rohbilder. ✅
-- **II Ressourcen**: Abweichung, siehe Constitution v1.2.0. Im Hintergrund laufen nur Kameras, die der Nutzer ausdrücklich überwacht, mit niedrigster Variante, 2 fps Analyse, Hardware-Dekodierung und gemeinsamem Segment-Cache. Der globale Schalter beendet alles. ✅ (nach Amendment)
+- **II Ressourcen**: Abweichung, siehe Constitution v1.2.1. Im Hintergrund laufen nur Kameras, die der Nutzer ausdrücklich überwacht, mit niedrigster Variante, 2 fps Analyse in 160×90 Grau (Software-Dekodierung, ≤ 80 MB je Kamera) und gemeinsamem Segment-Cache. Der globale Schalter beendet alles. ✅ (nach Amendment)
 - **III**: Jede Kamera hat einen eigenen Monitor mit eigener Fehlerbehandlung; Ausfälle erzeugen keine Ereignisse. ✅
 - **IV**: Ereignisse bleiben lokal; keine neuen Netzziele. ✅
 - **V**: Bilddifferenz statt Objekterkennung; vorhandenes ffmpeg wird wiederverwendet. ✅
