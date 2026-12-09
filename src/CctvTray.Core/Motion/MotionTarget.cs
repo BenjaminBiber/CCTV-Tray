@@ -13,8 +13,20 @@ namespace CctvTray.Core.Motion;
 public sealed record MotionTarget(Guid CameraId, string Name, Uri StreamUrl, int Sensitivity, IReadOnlyList<IgnoreZone> IgnoreZones)
 {
     /// <summary>
-    /// Fingerabdruck der Werte, die eine laufende Pipeline neu starten müssen (Adresse, Empfindlichkeit, Zonen).
-    /// Der Name gehört nicht dazu; er wird beim Ereignis frisch gelesen.
+    /// Gibt an, ob eine laufende Pipeline für <paramref name="other"/> neu starten muss (andere Adresse). Empfindlichkeit
+    /// und Zonen übernimmt sie ohne Neustart.
+    /// </summary>
+    /// <param name="other">Neues Ziel derselben Kamera.</param>
+    /// <returns><c>true</c>, wenn sich die Adresse geändert hat.</returns>
+    public bool NeedsRestart(MotionTarget other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return other.StreamUrl.AbsoluteUri != StreamUrl.AbsoluteUri;
+    }
+
+    /// <summary>
+    /// Fingerabdruck der Erkennungswerte (Adresse, Empfindlichkeit, Zonen); weicht er ab, wird die Pipeline neu
+    /// gestartet (<see cref="NeedsRestart"/>) oder neu eingestellt. Der Name gehört nicht dazu; er wird beim Ereignis frisch gelesen.
     /// </summary>
     public string Signature
     {

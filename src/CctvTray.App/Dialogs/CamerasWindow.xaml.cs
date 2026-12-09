@@ -1,5 +1,6 @@
 using System.Windows;
 using CctvTray.App.Discovery;
+using CctvTray.App.Motion;
 using CctvTray.App.Web;
 using CctvTray.Core.Playback;
 using CctvTray.Core.Settings;
@@ -16,6 +17,7 @@ public partial class CamerasWindow : Window
     private readonly SettingsStore _settings;
     private readonly ILogger _logger;
     private readonly StreamDiscoveryService _discovery;
+    private readonly MotionMonitorService _motion;
 
     /// <summary>
     /// Erzeugt den Dialog.
@@ -25,6 +27,7 @@ public partial class CamerasWindow : Window
     /// <param name="whitelist">Whitelist des Stream-Proxys für die Vorschau.</param>
     /// <param name="settings">Konfiguration (Zeiten und Darstellung der Vorschau).</param>
     /// <param name="discovery">Erkennung von Streams auf Webseiten.</param>
+    /// <param name="motion">Bewegungserkennung (ffmpeg vorhanden, Standbild für den Zonen-Editor).</param>
     /// <param name="logger">Logger.</param>
     public CamerasWindow(
         CamerasViewModel viewModel,
@@ -32,8 +35,10 @@ public partial class CamerasWindow : Window
         ProxyWhitelist whitelist,
         SettingsStore settings,
         StreamDiscoveryService discovery,
+        MotionMonitorService motion,
         ILogger logger)
     {
+        _motion = motion;
         _discovery = discovery;
         _viewModel = viewModel;
         _webViewHost = webViewHost;
@@ -91,8 +96,8 @@ public partial class CamerasWindow : Window
 
     private Camera? ShowEditor(Camera? camera, IReadOnlyList<Camera> others)
     {
-        var viewModel = new CameraEditViewModel(camera, others);
-        var editor = new CameraEditWindow(viewModel, _webViewHost, _whitelist, _settings.Current, _logger) { Owner = this };
+        var viewModel = new CameraEditViewModel(camera, others, _motion.IsFfmpegAvailable);
+        var editor = new CameraEditWindow(viewModel, _webViewHost, _whitelist, _settings.Current, _motion.Grabber, _logger) { Owner = this };
         return editor.ShowDialog() == true ? viewModel.Result : null;
     }
 }

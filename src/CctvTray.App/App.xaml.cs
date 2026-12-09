@@ -193,6 +193,13 @@ public partial class App : Application
             Dispatcher.BeginInvoke(OpenCameras, DispatcherPriority.ApplicationIdle);
         }
 
+        if (Array.IndexOf(e.Args, "--dev-zone-drag") is var zoneDrag and >= 0 && zoneDrag + 1 < e.Args.Length)
+        {
+            // Für tools/verify-motion-zones.ps1: Gepostete Mausnachrichten erreichen WPF nicht; der Zonen-Editor
+            // zieht nach dem Laden des Standbilds ein Rechteck über dieselbe Logik wie die Maus auf.
+            ZoneEditorWindow.DevDrag = e.Args[zoneDrag + 1];
+        }
+
         if (e.Args.Contains("--dev-settings"))
         {
             // Für tools/screenshot.ps1: Einstellungen ohne Tray-Rechtsklick öffnen.
@@ -807,6 +814,7 @@ public partial class App : Application
             _services.GetRequiredService<StreamProxyHandler>().Whitelist,
             _settings,
             _services.GetRequiredService<StreamDiscoveryService>(),
+            _services.GetRequiredService<MotionMonitorService>(),
             _services.GetRequiredService<ILogger<CamerasWindow>>());
         _camerasWindow.Closed += (_, _) =>
         {

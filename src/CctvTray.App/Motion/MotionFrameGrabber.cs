@@ -134,9 +134,10 @@ public sealed class MotionFrameGrabber
     /// letzte Segment der laufenden Pipeline, sonst lädt es ein Segment über den Proxy.
     /// </summary>
     /// <param name="cameraId">Kamera.</param>
+    /// <param name="streamUrl">Adresse, falls keine Pipeline läuft (z. B. im Dialog geändert); <c>null</c> = aus den Settings.</param>
     /// <param name="cancellationToken">Abbruch.</param>
     /// <returns>JPEG-Bytes oder <c>null</c> (kein ffmpeg, Kamera unbekannt oder offline).</returns>
-    public async Task<byte[]?> GrabCurrentFrameAsync(Guid cameraId, CancellationToken cancellationToken = default)
+    public async Task<byte[]?> GrabCurrentFrameAsync(Guid cameraId, Uri? streamUrl = null, CancellationToken cancellationToken = default)
     {
         var ffmpeg = FfmpegLocator.TryFind();
         if (ffmpeg is null)
@@ -145,7 +146,7 @@ public sealed class MotionFrameGrabber
         }
 
         var segment = _sources.TryGetValue(cameraId, out var latest) ? latest() : null;
-        segment ??= await FetchOneAsync(cameraId, cancellationToken).ConfigureAwait(false);
+        segment ??= await FetchOneAsync(cameraId, streamUrl, cancellationToken).ConfigureAwait(false);
         if (segment is null)
         {
             return null;
@@ -164,12 +165,16 @@ public sealed class MotionFrameGrabber
         }
     }
 
-    private async Task<HlsSegment?> FetchOneAsync(Guid cameraId, CancellationToken cancellationToken)
+    private async Task<HlsSegment?> FetchOneAsync(Guid cameraId, Uri? streamUrl, CancellationToken cancellationToken)
     {
-        var camera = _settings.Current.Cameras.FirstOrDefault(c => c.Id == cameraId);
-        if (camera is null || !Uri.TryCreate(camera.StreamUrl, UriKind.Absolute, out var url))
+        var url = streamUrl;
+        if (url is null)
         {
-            return null;
+            var camera = _settings.Current.Cameras.FirstOrDefault(c => c.Id == cameraId);
+            if (camera is null || !Uri.TryCreate(camera.StreamUrl, UriKind.Absolute, out url))
+            {
+                return null;
+            }
         }
 
         using var lease = _proxy.Whitelist.AllowTemporarily(url);
