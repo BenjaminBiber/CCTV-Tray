@@ -36,6 +36,9 @@
     <MenuItem x:Name="MotionItem" Header="Bewegungserkennung" IsCheckable="True" Click="OnMotion">
         <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE566;" /></MenuItem.Icon>
     </MenuItem>
+    <MenuItem x:Name="MotionEventsItem" Header="Bewegungen…" Click="OnMotionEvents">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE889;" /></MenuItem.Icon>
+    </MenuItem>
     <MenuItem x:Name="SettingsItem" Header="Einstellungen…" Click="OnSettings">
         <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE8B8;" /></MenuItem.Icon>
     </MenuItem>

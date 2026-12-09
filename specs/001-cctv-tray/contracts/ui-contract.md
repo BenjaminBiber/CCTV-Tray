@@ -20,6 +20,7 @@
    **Stream-Link kopieren** (legt `http://<LAN-IP>:<Port>/live/<Token>/index.m3u8` in die Zwischenablage) – `link`.
 5. **Darstellung** ▸ – `palette`; darin Farb-Look ▸ (●) Original / ( ) Schwarz-Weiß / ( ) Grünstich (Phosphor); ☑ OSD; ☑ Scanlines; ☑ Wölbung & Vignette; ☑ Flimmern
    ☑ **Bewegungserkennung** (globaler Schalter `motion.enabled`, specs/003 FR-207) – `directions_run`
+   **Bewegungen…** (Fenster unten, specs/003 FR-209) – `history`
 6. **Einstellungen…** (Nachlauf, Neuversuch, Sequencer-Intervall, Hotkey, Snapshot-Ordner, ☑ „Bei Bewegung Monitor öffnen“, ☑ „Bei Bewegung auf Kamera umschalten“) – `settings`
 7. ☐ **Autostart mit Windows** – `rocket_launch`
 8. ─────
@@ -29,6 +30,18 @@
 12. **Über CCTV Tray** (Version, Lizenzen: hls.js Apache-2.0, VT323 OFL) – `info`
 13. ─────
 14. **Beenden** – `power_settings_new`
+
+### Fenster „Bewegungen…“ (specs/003 US4, FR-209)
+
+Einzelfenster im Retro-Theme (`MotionEventsWindow`), nicht modal; „Schließen“ und Escape schließen es.
+
+- Oben: Filter **Kamera** („Alle Kameras“ und jede Kamera mit Ereignissen) und Anzahl („3 Ereignisse“).
+- Liste (virtualisiert), neueste zuerst: Vorschaubild (asynchron geladen, Datei wird nicht gesperrt), Kamera,
+  Zeit (Ortszeit `dd.MM.yyyy HH:mm:ss`), Dauer (`12 s`, `3 min 05 s`, `1 h 02 min`, ohne Ende `läuft`).
+  Neue und abgeschlossene Ereignisse erscheinen live.
+- Doppelklick öffnet das JPEG in der Standard-Bildanzeige.
+- Unten: **Kamera anzeigen** (Monitor in der Einzelansicht der gewählten Kamera), **Ordner öffnen** (Ereignisordner),
+  **Alle löschen** (Rückfrage Ja/Nein, löscht Index und Bilder), **Schließen**.
 
 ### Dialog „Meine Kamera streamen…“ (spec 002 FR-101, FR-102, FR-107)
 
