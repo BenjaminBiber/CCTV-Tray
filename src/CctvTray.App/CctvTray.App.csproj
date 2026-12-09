@@ -17,6 +17,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Bewegungserkennung lädt laufend Segmente (~1 MB) in den Large Object Heap; ohne Kompaktierung wächst der
+         Arbeitssatz um ein Vielfaches des tatsächlich gehaltenen Speichers (specs/003 SC-203). -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CctvTray.Core\CctvTray.Core.csproj" />
   </ItemGroup>
 

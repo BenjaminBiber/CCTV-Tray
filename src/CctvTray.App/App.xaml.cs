@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using CctvTray.App.Dialogs;
 using CctvTray.App.Discovery;
 using CctvTray.App.Flyout;
+using CctvTray.App.Motion;
 using CctvTray.App.Platform;
 using CctvTray.App.Streaming;
 using CctvTray.App.Tray;
@@ -41,6 +42,7 @@ public partial class App : Application
     private readonly UpdateService _updates;
     private readonly LiveCounter _live = new();
     private StreamSessionService? _stream;
+    private DevServeFolder? _devServeFolder;
     private bool _streamLive;
     private bool _hotkeyRegistered;
     private bool _hotkeyConflictNotified;
@@ -141,6 +143,12 @@ public partial class App : Application
         _singleInstance.ShowRequested += (_, _) => Dispatcher.BeginInvoke(_flyout.Show);
         _singleInstance.DevMessageReceived += (_, message) => Dispatcher.BeginInvoke(() => OnDevMessage(message));
         _singleInstance.Listen(_logger);
+
+        if (DevMode.IsEnabled)
+        {
+            // Vor dem ersten Laden: Das Laden startet die Bewegungserkennung.
+            StartDevMotion(e.Args);
+        }
 
         LoadConfig(notifyOnSuccess: false);
         _powerEvents.Start();
@@ -408,6 +416,7 @@ public partial class App : Application
     {
         _powerEvents.Dispose();
         _hotkeys.Dispose();
+        _ = _devServeFolder?.DisposeAsync().AsTask();
         _flyout.Dispose();
         _tray.Dispose();
         base.OnExit(e);
@@ -421,6 +430,45 @@ public partial class App : Application
         _powerEvents.Simulate(DevResumeArgument);
     }
 #endif
+
+    /// <summary>
+    /// Debug-Argumente der Bewegungserkennung (auch Release mit <c>CCTVTRAY_DEV=1</c>):
+    /// <c>--dev-motion-no-ffmpeg</c> und <c>--dev-serve-folder &lt;ordner&gt; [--dev-serve-port &lt;port&gt;]</c>.
+    /// </summary>
+    private void StartDevMotion(string[] args)
+    {
+        if (args.Contains(DevMode.MotionNoFfmpegArgument))
+        {
+            _services.GetRequiredService<MotionMonitorService>().SimulateMissingFfmpeg = true;
+        }
+
+        var folderIndex = Array.IndexOf(args, DevServeFolder.Argument);
+        if (folderIndex < 0 || folderIndex + 1 >= args.Length)
+        {
+            return;
+        }
+
+        var portIndex = Array.IndexOf(args, DevServeFolder.PortArgument);
+        var port = portIndex >= 0 && portIndex + 1 < args.Length
+            && int.TryParse(args[portIndex + 1], System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : DevServeFolder.DefaultPort;
+        _devServeFolder = new DevServeFolder(
+            args[folderIndex + 1], port, _services.GetRequiredService<TimeProvider>(), _services.GetRequiredService<ILogger<DevServeFolder>>());
+        _ = StartDevServeFolderAsync(_devServeFolder);
+    }
+
+    private async Task StartDevServeFolderAsync(DevServeFolder server)
+    {
+        try
+        {
+            await server.StartAsync();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or InvalidOperationException)
+        {
+            _logger.LogError(ex, "dev-serve-folder: Start fehlgeschlagen");
+        }
+    }
 
     /// <summary>Debug-Argumente <c>--dev-stream-testsrc</c> und <c>--dev-stream-start</c> (auch Release mit <c>CCTVTRAY_DEV=1</c>).</summary>
     private void StartDevStream(string[] args)
@@ -459,6 +507,15 @@ public partial class App : Application
                 break;
             case DevMode.ExitArgument:
                 Shutdown(0);
+                break;
+            case DevMode.MotionSuspendArgument:
+                _services.GetRequiredService<MotionMonitorService>().SimulateSuspend();
+                break;
+            case DevMode.MotionResumeArgument:
+                _services.GetRequiredService<MotionMonitorService>().SimulateResume();
+                break;
+            case DevMode.ReloadConfigArgument:
+                ReloadConfig();
                 break;
         }
     }

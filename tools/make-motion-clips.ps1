@@ -1,0 +1,95 @@
+﻿<#
+.SYNOPSIS
+    Erzeugt die synthetischen HLS-Prüfclips der Bewegungserkennung nach artifacts/motion-clips/ (specs/003 plan.md › Prüfclips).
+
+.DESCRIPTION
+    Deterministisch: feste Filter-Graphen ohne Zufall aus der Uhr, Software-Encoder libopenh264 mit festen Werten,
+    bitexact. Jeder Clip liegt in einem eigenen Ordner mit index.m3u8 (VOD) und seg_NNN.ts bzw. init.mp4 und
+    seg_NNN.m4s (2 s je Segment).
+    Hintergrund ist ein ruhiger Farbverlauf, 1280×720 bei 15 fps.
+
+      still-noise   30 s  Standbild mit zeitlichem Rauschen (noise=alls=12:allf=t)
+      light-ramp    40 s  Standbild, Helligkeit steigt gleichmäßig an
+      moving-box    30 s  bewegtes Rechteck, 3 % Bildfläche
+      small-box     30 s  bewegtes Rechteck, 1 % Bildfläche
+      zone-only     30 s  Bewegung nur oben links (Zone x/y/w/h = 0/0/0.35/0.35)
+      two-phases    55 s  10 s Ruhe, 5 s Bewegung (3 %), 40 s Ruhe
+      fmp4-box      30 s  wie moving-box, aber fragmentiertes MP4 mit Init-Segment (EXT-X-MAP)
+
+    Die Clips werden nicht committet. Ausliefern über die App: --dev-serve-folder artifacts/motion-clips;
+    <clip>/live.m3u8 spielt den Clip dann als Live-Stream ab dem ersten Abruf.
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File tools/make-motion-clips.ps1
+#>
+[CmdletBinding()]
+param(
+    [string]$Destination,
+    [string]$Ffmpeg
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+if (-not $Destination) { $Destination = Join-Path $root 'artifacts/motion-clips' }
+if (-not $Ffmpeg) { $Ffmpeg = Join-Path $root 'src/CctvTray.App/Tools/ffmpeg/ffmpeg.exe' }
+if (-not (Test-Path $Ffmpeg)) { throw "ffmpeg fehlt unter $Ffmpeg – zuerst tools/fetch-ffmpeg.ps1 ausführen" }
+
+$size = '1280x720'
+$fps = 15
+$background = "gradients=s=${size}:r=${fps}:c0=0x2c3e50:c1=0x7f8c8d:x0=0:y0=0:x1=1280:y1=720:speed=0:seed=1"
+
+# Bewegte Rechtecke über overlay (wertet x/y je Frame aus; drawbox tut das nicht): 192×144 = 3 % von 1280×720,
+# 96×96 = 1 %. Die Zone von zone-only reicht bis 448×252 px, das Rechteck bleibt mit Rand darin.
+$clips = [ordered]@{
+    'still-noise' = @{ Seconds = 30; Filter = 'noise=alls=12:allf=t' }
+    # eq fehlt im LGPL-Build; geq hebt die Helligkeit in 40 s gleichmäßig um 60 Stufen (wie ziehende Wolken).
+    'light-ramp'  = @{ Seconds = 40; Filter = "format=yuv420p,geq=lum='clip(lum(X,Y)+60*T/40,0,255)':cb='cb(X,Y)':cr='cr(X,Y)'" }
+    'moving-box'  = @{ Seconds = 30; Box = '192x144'; X = '100+400*(1+sin(t*1.3))'; Y = '200+150*(1+cos(t*0.9))' }
+    'small-box'   = @{ Seconds = 30; Box = '96x96'; X = '100+450*(1+sin(t*1.7))'; Y = '200+180*(1+cos(t*1.1))' }
+    'zone-only'   = @{ Seconds = 30; Box = '96x96'; X = '16+160*(1+sin(t*2))'; Y = '16+60*(1+cos(t*1.5))' }
+    'two-phases'  = @{ Seconds = 55; Box = '192x144'; X = '100+400*(1+sin(t*1.3))'; Y = '200+150*(1+cos(t*0.9))'; Enable = 'between(t,10,15)' }
+    # Wie moving-box, aber als fragmentiertes MP4 mit Init-Segment (EXT-X-MAP), wie es viele echte Kameras liefern.
+    'fmp4-box'    = @{ Seconds = 30; Box = '192x144'; X = '100+400*(1+sin(t*1.3))'; Y = '200+150*(1+cos(t*0.9))'; Fmp4 = $true }
+}
+
+New-Item -ItemType Directory -Force $Destination | Out-Null
+foreach ($name in $clips.Keys) {
+    $clip = $clips[$name]
+    $folder = Join-Path $Destination $name
+    Remove-Item -Recurse -Force $folder -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force $folder | Out-Null
+    $inputs = @('-f', 'lavfi', '-i', $background)
+    if ($clip.Box) {
+        $inputs += @('-f', 'lavfi', '-i', "color=c=white:s=$($clip.Box):r=$fps")
+        $enable = if ($clip.Enable) { ":enable='$($clip.Enable)'" } else { '' }
+        $graph = "[0:v][1:v]overlay=x='$($clip.X)':y='$($clip.Y)':eval=frame$enable,format=yuv420p[v]"
+    } else {
+        $graph = "[0:v]$($clip.Filter),format=yuv420p[v]"
+    }
+    $args = @('-hide_banner', '-loglevel', 'error', '-y') + $inputs + @(
+        '-filter_complex', $graph, '-map', '[v]',
+        '-t', $clip.Seconds,
+        '-c:v', 'libopenh264', '-b:v', '2M', '-g', (2 * $fps), '-threads', '1',
+        '-fflags', '+bitexact', '-flags:v', '+bitexact', '-map_metadata', '-1',
+        '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod'
+    )
+    if ($clip.Fmp4) {
+        $args += @('-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4', '-hls_segment_filename', 'seg_%03d.m4s')
+    } else {
+        $args += @('-hls_segment_filename', 'seg_%03d.ts')
+    }
+    $args += 'index.m3u8'
+    # Relative Namen im Clipordner: ffmpeg legt init.mp4 sonst im aktuellen Verzeichnis ab.
+    Push-Location $folder
+    try {
+        & $Ffmpeg @args
+        if ($LASTEXITCODE -ne 0) { throw "ffmpeg für $name fehlgeschlagen (Code $LASTEXITCODE)" }
+    }
+    finally {
+        Pop-Location
+    }
+    $segments = @(Get-ChildItem $folder -Filter 'seg_*').Count
+    Write-Host ("{0,-12} {1,3} s  {2,2} Segmente" -f $name, $clip.Seconds, $segments)
+}
+
+Write-Host "Clips liegen in $Destination"
