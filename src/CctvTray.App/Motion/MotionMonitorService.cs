@@ -82,6 +82,9 @@ public sealed class MotionMonitorService : IHostedService, IAsyncDisposable
     /// <summary><c>true</c>, wenn Kameras überwacht werden sollen, ffmpeg aber fehlt.</summary>
     public bool IsUnavailable { get; private set; }
 
+    /// <summary><c>true</c>, wenn ffmpeg vorhanden ist und Kameras überwacht werden könnten (Abschnitt „Bewegung“ im Kameradialog).</summary>
+    public bool IsFfmpegAvailable => !SimulateMissingFfmpeg && FfmpegLocator.TryFind() is not null;
+
     /// <summary>Tut so, als fehle ffmpeg (Debug-Argument <c>--dev-motion-no-ffmpeg</c>).</summary>
     public bool SimulateMissingFfmpeg { get; set; }
 
@@ -198,10 +201,20 @@ public sealed class MotionMonitorService : IHostedService, IAsyncDisposable
             lock (_pipelines)
             {
                 stale = [.. _pipelines.Values.Where(p =>
-                    !wanted.TryGetValue(p.Target.CameraId, out var target) || target.Signature != p.Target.Signature)];
+                    !wanted.TryGetValue(p.Target.CameraId, out var target) || p.Target.NeedsRestart(target))];
                 foreach (var pipeline in stale)
                 {
                     _pipelines.Remove(pipeline.Target.CameraId);
+                }
+
+                // Empfindlichkeit und Zonen wirken ohne Neustart auf den laufenden Detektor.
+                foreach (var pipeline in _pipelines.Values)
+                {
+                    var target = wanted[pipeline.Target.CameraId];
+                    if (target.Signature != pipeline.Target.Signature)
+                    {
+                        pipeline.Reconfigure(target);
+                    }
                 }
             }
 

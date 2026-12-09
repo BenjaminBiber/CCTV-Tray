@@ -37,9 +37,10 @@ public sealed class MotionDetector
 
     private readonly float[] _background = new float[FrameSize];
     private readonly byte[] _blurred = new byte[FrameSize];
-    private readonly ZoneMask _mask;
-    private readonly int _evaluated;
-    private readonly SensitivityProfile _profile;
+    private readonly Lock _sync = new();
+    private ZoneMask _mask;
+    private int _evaluated;
+    private SensitivityProfile _profile;
 
     private bool _initialized;
     private TimeSpan _warmUpUntil;
@@ -63,7 +64,16 @@ public sealed class MotionDetector
     }
 
     /// <summary>Schwellen, mit denen der Detektor arbeitet.</summary>
-    public SensitivityProfile Profile => _profile;
+    public SensitivityProfile Profile
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _profile;
+            }
+        }
+    }
 
     /// <summary>Läuft gerade eine Bewegung?</summary>
     public bool IsActive => _active;
@@ -84,6 +94,36 @@ public sealed class MotionDetector
     /// <param name="timestamp">Zeitstempel des Frames (monoton steigend, beliebiger Nullpunkt).</param>
     /// <returns>Ergebnis des Frames.</returns>
     public MotionFrameResult Process(ReadOnlySpan<byte> frame, TimeSpan timestamp)
+    {
+        lock (_sync)
+        {
+            return ProcessLocked(frame, timestamp);
+        }
+    }
+
+    /// <summary>
+    /// Setzt Empfindlichkeit und Ignorier-Zonen neu, ohne das Hintergrundmodell zu verwerfen (Änderung im Kameradialog
+    /// wirkt ohne Neustart). Darf von einem anderen Thread als <see cref="Process"/> kommen.
+    /// </summary>
+    /// <param name="sensitivity">Empfindlichkeit 1–10.</param>
+    /// <param name="mask">Ignorier-Zonen; <c>null</c> = keine.</param>
+    public void Configure(int sensitivity, ZoneMask? mask)
+    {
+        var newMask = mask ?? new ZoneMask(null);
+        if (newMask.Width != FrameWidth || newMask.Height != FrameHeight)
+        {
+            throw new ArgumentException($"Die Maske muss {FrameWidth}×{FrameHeight} groß sein.", nameof(mask));
+        }
+
+        lock (_sync)
+        {
+            _profile = SensitivityProfile.For(sensitivity);
+            _mask = newMask;
+            _evaluated = FrameSize - _mask.IgnoredCount;
+        }
+    }
+
+    private MotionFrameResult ProcessLocked(ReadOnlySpan<byte> frame, TimeSpan timestamp)
     {
         if (frame.Length != FrameSize)
         {

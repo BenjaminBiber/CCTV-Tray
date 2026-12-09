@@ -43,6 +43,30 @@ Einzelfenster im Retro-Theme (`MotionEventsWindow`), nicht modal; „Schließen�
 - Unten: **Kamera anzeigen** (Monitor in der Einzelansicht der gewählten Kamera), **Ordner öffnen** (Ereignisordner),
   **Alle löschen** (Rückfrage Ja/Nein, löscht Index und Bilder), **Schließen**.
 
+### Kameradialog, Abschnitt „Bewegung“ (specs/003 US3, FR-201)
+
+Unter der Vorschau im Dialog „Kamera hinzufügen/bearbeiten“ (Überschrift `BEWEGUNG`):
+
+- ☐ **Bewegung erkennen** (Standard aus).
+- Regler **Empfindlichkeit** 1–10 mit den Enden „Niedrig“ und „Hoch“, Standard 5.
+- **Zonen bearbeiten…** öffnet den Zonen-Editor; daneben die Zonenzahl („Keine Zonen“, „1 Zone“, „3 Zonen“).
+- Hinweis zur Last, sobald mit dieser Kamera mehr als 4 Kameras überwacht würden.
+- Fehlt ffmpeg, ist der Abschnitt gesperrt und ein Hinweis nennt den Grund.
+- Gespeichert wird mit „Speichern“ im Dialog und danach in „Kameras verwalten“; eine laufende Erkennung übernimmt
+  Empfindlichkeit und Zonen ohne Neustart (nur eine neue Adresse startet sie neu).
+
+### Zonen-Editor (specs/003 US3)
+
+Modales Fenster `ZoneEditorWindow` im Retro-Theme, Überschrift `IGNORIER-ZONEN`:
+
+- Zeigt ein aktuelles Standbild der Kamera (aus der laufenden Erkennung oder ein frisch geladenes Segment), beim Laden
+  `LOADING…`; ohne Bild eine Fehlermeldung mit **Erneut versuchen**.
+- Rechteck mit der linken Maustaste aufziehen (höchstens 8 Zonen, Mindestgröße 2 % je Achse), Fläche ziehen
+  verschiebt, Ecken ziehen ändern die Größe; alles bleibt im Bild.
+- **Entf** oder Kontextmenü **Zone löschen** entfernt die gewählte Zone.
+- Zonen halbtransparent grün mit Beschriftung `ZONE n`, die gewählte durchgezogen mit Ziehgriffen.
+- **Übernehmen** gibt die Zonen (relativ 0–1) an den Kameradialog zurück; **Abbrechen**/Escape verwirft sie.
+
 ### Dialog „Meine Kamera streamen…“ (spec 002 FR-101, FR-102, FR-107)
 
 Einzelfenster im Retro-Theme (`StreamWindow`), nicht modal; Schließen, „Schließen“ und Escape beenden das Senden **nicht**.
