@@ -69,4 +69,11 @@ public sealed class MotionEventListTests
         var zone = TimeZoneInfo.CreateCustomTimeZone("Plus1", TimeSpan.FromHours(1), "Plus1", "Plus1");
         Assert.Equal("08.12.2026 13:00:00", MotionEventList.FormatTime(T0, zone));
     }
+
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData(12_400L, "0:12")]
+    [InlineData(75_000L, "1:15")]
+    public void FormatClipLength_MinutesSeconds(long? ms, string expected) =>
+        Assert.Equal(expected, MotionEventList.FormatClipLength(ms));
 }
