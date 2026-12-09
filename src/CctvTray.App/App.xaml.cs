@@ -450,6 +450,17 @@ public partial class App : Application
         {
             _services.GetRequiredService<FullscreenGuard>().SimulateBusy = true;
         }
+
+        if (args.Contains(DevMode.MotionPinArgument))
+        {
+            Dispatcher.BeginInvoke(
+                () =>
+                {
+                    _flyout.Show();
+                    _flyout.TogglePin();
+                },
+                DispatcherPriority.ApplicationIdle);
+        }
         var folderIndex = Array.IndexOf(args, DevServeFolder.Argument);
         if (folderIndex < 0 || folderIndex + 1 >= args.Length)
         {
@@ -525,6 +536,11 @@ public partial class App : Application
             case DevMode.MotionInteractArgument:
                 _services.GetRequiredService<MotionViewCoordinator>().SimulateInteraction();
                 break;
+#if DEBUG
+            case DevMode.MotionCaptureArgument:
+                _ = CaptureMotionAsync();
+                break;
+#endif
             case DevMode.ReloadConfigArgument:
                 ReloadConfig();
                 break;
@@ -654,6 +670,22 @@ public partial class App : Application
                 : "Die Darstellung konnte nicht gespeichert werden.");
         }
     }
+
+#if DEBUG
+    private async Task CaptureMotionAsync()
+    {
+        var path = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_settings.FilePath)!, "motion.png");
+        try
+        {
+            await _flyout.CapturePngAsync(path);
+            _logger.LogInformation("dev-motion-capture: {Path} gespeichert", path);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or System.IO.IOException)
+        {
+            _logger.LogError(ex, "dev-motion-capture fehlgeschlagen");
+        }
+    }
+#endif
 
     private void SaveMotionEnabled(bool enabled)
     {
