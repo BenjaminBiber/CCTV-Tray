@@ -38,10 +38,27 @@ Einzelfenster im Retro-Theme (`MotionEventsWindow`), nicht modal; „Schließen�
 - Oben: Filter **Kamera** („Alle Kameras“ und jede Kamera mit Ereignissen) und Anzahl („3 Ereignisse“).
 - Liste (virtualisiert), neueste zuerst: Vorschaubild (asynchron geladen, Datei wird nicht gesperrt), Kamera,
   Zeit (Ortszeit `dd.MM.yyyy HH:mm:ss`), Dauer (`12 s`, `3 min 05 s`, `1 h 02 min`, ohne Ende `läuft`).
-  Neue und abgeschlossene Ereignisse erscheinen live.
-- Doppelklick öffnet das JPEG in der Standard-Bildanzeige.
+  Neue und abgeschlossene Ereignisse erscheinen live. Spalte **Clip**: Material Icon `movie` (U+E02C) und Clip-Länge
+  `m:ss`, leer ohne Clip.
+- Doppelklick oder Enter öffnet die Vollbild-Ansicht (unten).
 - Unten: **Kamera anzeigen** (Monitor in der Einzelansicht der gewählten Kamera), **Ordner öffnen** (Ereignisordner),
   **Alle löschen** (Rückfrage Ja/Nein, löscht Index und Bilder), **Schließen**.
+
+### Vollbild-Ansicht einer Aufnahme (specs/003 US5, FR-213)
+
+`MotionViewerWindow`: randlos, oberste Ebene, ganzer Monitor des Fensters „Bewegungen…“ (physische Pixel, DPI-korrekt),
+schwarzer Hintergrund, Bild seitenrichtig eingepasst.
+
+- Clip per `MediaElement`, stumm, in Schleife; ohne Clip (oder nicht abspielbar) das Standbild.
+- Roter Rahmen aus `.track.json` zur Abspielposition: zwischen Punkten ≤ 1 s Abstand interpoliert, sonst nächster Punkt
+  innerhalb ±0,5 s; ohne Spur kein Rahmen.
+- Oben links Kamera (Großbuchstaben) und Zeit; oben rechts `PAUSED` bei Pause.
+- Unten Fortschrittsleiste (10 px), Klick springt an die Stelle. Mauszeiger nach 2 s ohne Bewegung ausgeblendet.
+- Tasten: ←/→ vorheriges/nächstes Ereignis in Reihenfolge und Filter der Liste (kein Umbruch), Leertaste Pause/Weiter,
+  B Rahmen an/aus (Sitzung, Standard an), Entf Rückfrage `EREIGNIS LÖSCHEN?` mit **Löschen**/**Abbrechen**
+  (J/Enter bzw. N/Esc) – löscht Index-Eintrag, Clip, Spur und Bilder, danach nächstes Ereignis, sonst schließen;
+  S Speichern-Dialog (Vorschlag `<Kamera>_<yyyy-MM-dd_HH-mm-ss>`) legt `.mp4` und `.jpg` mit gleichem Namensstamm ab;
+  Esc schließt.
 
 ### Kameradialog, Abschnitt „Bewegung“ (specs/003 US3, FR-201)
 

@@ -187,9 +187,24 @@ Tray-Menü → **Kameras verwalten…** → Kamera bearbeiten → Abschnitt **Be
 
 **Verlauf**
 
-Tray-Menü → **Bewegungen…** listet alle Ereignisse, neueste zuerst, mit Vorschaubild, Kamera, Zeit und Dauer,
-filterbar nach Kamera. Doppelklick öffnet das Bild (volle Auflösung, ohne CRT-Effekte) in der Bildanzeige,
-**Kamera anzeigen** öffnet den Monitor auf dieser Kamera, **Alle löschen** leert den Verlauf nach Rückfrage. Die
+Tray-Menü → **Bewegungen…** listet alle Ereignisse, neueste zuerst, mit Vorschaubild, Kamera, Zeit, Dauer und – falls
+vorhanden – Clip-Symbol mit Clip-Länge, filterbar nach Kamera. Zu jedem Ereignis entsteht ein Videoclip (MP4 ohne Ton,
+etwa 5 s vor Beginn bis zum Ende der Bewegung, höchstens 60 s) samt Spur des erkannten Bereichs.
+
+Doppelklick oder Enter öffnet die **Vollbild-Ansicht** auf dem Monitor des Fensters: Der Clip läuft stumm in Schleife
+(ohne Clip das Standbild), ein roter Rahmen folgt dem erkannten Bereich, eine schmale Leiste unten zeigt die Position
+(Klick springt dorthin); der Mauszeiger verschwindet nach 2 s. Tasten:
+
+| Taste | Wirkung |
+|---|---|
+| ← / → | vorheriges / nächstes Ereignis (Reihenfolge und Filter der Liste) |
+| Leertaste | Pause / Weiter |
+| B | Rahmen an/aus (gilt bis zum Beenden der App) |
+| Entf | Ereignis nach Rückfrage löschen (Clip, Spur, Bilder), danach das nächste |
+| S | Speichern: MP4 und JPEG mit gleichem Namen an einem Ort nach Wahl |
+| Esc | schließen |
+
+**Ordner öffnen** zeigt den Ereignisordner, **Kamera anzeigen** öffnet den Monitor auf dieser Kamera, **Alle löschen** leert den Verlauf nach Rückfrage. Die
 Bilder liegen unter `Bilder\CCTV Tray\Bewegung`; Ereignisse älter als 7 Tage oder über 500 MB löscht die App beim
 Start und stündlich (beides in den Einstellungen änderbar).
 

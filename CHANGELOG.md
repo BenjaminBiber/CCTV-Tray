@@ -9,6 +9,10 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Added
 
+- **Vollbild-Ansicht der Aufnahmen**: Doppelklick oder Enter unter „Bewegungen…“ spielt den Clip eines Ereignisses
+  randlos im Vollbild auf dem Monitor des Fensters ab – stumm in Schleife, mit rotem Rahmen um den erkannten Bereich
+  und Fortschrittsleiste. ←/→ blättert, Leertaste pausiert, B schaltet den Rahmen, Entf löscht nach Rückfrage,
+  S speichert MP4 und JPEG, Esc schließt. Die Liste zeigt ein Clip-Symbol mit Clip-Länge.
 - **Videoclip pro Bewegungsereignis**: Zu jedem Ereignis entsteht neben dem Standbild ein MP4 ohne Ton
   (`<Kamera>_<HHmmss>.mp4`) von etwa 5 s vor Beginn bis zum Ende der Bewegung, höchstens 60 s – ohne Neukodierung
   aus den ohnehin geladenen Segmenten, abspielbar auch im Windows Media Player. Dazu kommt die Spur des erkannten

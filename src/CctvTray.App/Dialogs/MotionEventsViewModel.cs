@@ -75,6 +75,29 @@ public sealed partial class MotionEventsViewModel : ObservableObject
         Refresh();
     }
 
+    /// <summary>Angezeigte Ereignisse in Reihenfolge und Filter der Liste.</summary>
+    public IReadOnlyList<MotionEvent> VisibleEvents => [.. Rows.Select(r => r.Event)];
+
+    /// <summary>Absoluter Pfad zu einem Pfad relativ zum Ereignisordner.</summary>
+    /// <param name="relative">Relativer Pfad.</param>
+    /// <returns>Absoluter Pfad.</returns>
+    public string GetFullPath(string relative) => _store.GetFullPath(relative);
+
+    /// <summary>Wählt die Zeile eines Ereignisses aus, falls sichtbar.</summary>
+    /// <param name="id">Ereignis.</param>
+    public void Select(Guid id) => SelectedRow = Rows.FirstOrDefault(r => r.Event.Id == id) ?? SelectedRow;
+
+    /// <summary>Löscht ein Ereignis samt Bildern, Clip und Spur und nimmt es aus der Liste.</summary>
+    /// <param name="motionEvent">Ereignis.</param>
+    /// <returns>Abschluss.</returns>
+    public async Task DeleteAsync(MotionEvent motionEvent)
+    {
+        ArgumentNullException.ThrowIfNull(motionEvent);
+        await _store.DeleteAsync(motionEvent).ConfigureAwait(true);
+        _all = [.. _all.Where(e => e.Id != motionEvent.Id)];
+        Refresh();
+    }
+
     partial void OnSelectedFilterChanged(MotionCameraFilter value) => RefreshRows();
 
     [RelayCommand(CanExecute = nameof(CanShowCamera))]

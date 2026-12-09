@@ -7,8 +7,8 @@ using System.Windows.Input;
 namespace CctvTray.App.Dialogs;
 
 /// <summary>
-/// Fenster „Bewegungen…“ (specs/003 US4, FR-209): Verlauf der Bewegungsereignisse. Doppelklick öffnet das Bild in
-/// der Standard-Bildanzeige, „Ordner öffnen“ den Ereignisordner, „Alle löschen“ fragt vorher nach.
+/// Fenster „Bewegungen…“ (specs/003 US4, FR-209): Verlauf der Bewegungsereignisse. Doppelklick oder Enter öffnet die
+/// Vollbild-Ansicht (<see cref="MotionViewerWindow"/>, FR-213), „Ordner öffnen“ den Ereignisordner, „Alle löschen“ fragt vorher nach.
 /// </summary>
 public partial class MotionEventsWindow : Window
 {
@@ -28,12 +28,26 @@ public partial class MotionEventsWindow : Window
     private void OnRowDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is DependencyObject source
-            && ItemsControl.ContainerFromElement((ItemsControl)sender, source) is ListViewItem { DataContext: MotionEventRow row }
-            && row.ImagePath is { } path
-            && File.Exists(path))
+            && ItemsControl.ContainerFromElement((ItemsControl)sender, source) is ListViewItem { DataContext: MotionEventRow row })
         {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            OpenViewer(row);
         }
+    }
+
+    private void OnListKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _viewModel.SelectedRow is { } row)
+        {
+            e.Handled = true;
+            OpenViewer(row);
+        }
+    }
+
+    private void OpenViewer(MotionEventRow row)
+    {
+        var viewer = new MotionViewerWindow(new MotionViewerViewModel(_viewModel, row.Event)) { Owner = this };
+        viewer.Show();
+        viewer.Activate();
     }
 
     private void OnOpenFolder(object sender, RoutedEventArgs e)
