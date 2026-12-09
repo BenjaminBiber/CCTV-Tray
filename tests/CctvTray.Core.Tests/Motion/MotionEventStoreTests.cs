@@ -157,6 +157,84 @@ public sealed class MotionEventStoreTests : IDisposable
         Assert.True(File.Exists(_store.GetFullPath(events[2].ImageFile!)));
     }
 
+    private MotionEvent WithClip(MotionEvent motionEvent, int clipBytes)
+    {
+        var local = motionEvent.StartUtc.UtcDateTime;
+        var clip = MotionEventStore.ClipFileName(motionEvent.CameraName, local);
+        var track = MotionEventStore.TrackFileName(motionEvent.CameraName, local);
+        Directory.CreateDirectory(Path.GetDirectoryName(_store.GetFullPath(clip))!);
+        File.WriteAllBytes(_store.GetFullPath(clip), new byte[clipBytes]);
+        File.WriteAllText(_store.GetFullPath(track), "{}");
+        return motionEvent with { ClipFile = clip, TrackFile = track, ClipDurationMs = 14000 };
+    }
+
+    [Fact]
+    public void ClipAndTrackFileName_SitNextToImage()
+    {
+        var start = new DateTime(2026, 12, 8, 7, 5, 9);
+
+        Assert.Equal(Path.Combine("2026-12-08", "Zie_gen_070509.mp4"), MotionEventStore.ClipFileName("Zie:gen", start));
+        Assert.Equal(Path.Combine("2026-12-08", "Ziegen_070509.track.json"), MotionEventStore.TrackFileName("Ziegen", start));
+    }
+
+    [Fact]
+    public async Task OldLinesWithoutClip_StillLoad_UpdateLineAddsClip()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var id = Guid.NewGuid();
+        Directory.CreateDirectory(_dir);
+        await File.WriteAllTextAsync(
+            _store.IndexPath,
+            $$"""{"id":"{{id}}","cameraId":"{{Guid.NewGuid()}}","cameraName":"Hof","startUtc":"2026-12-08T11:00:00+00:00","peak":0.02,"imageFile":"a.jpg","thumbFile":"a_thumb.jpg"}""" + "\n",
+            ct);
+
+        var old = Assert.Single(await _store.LoadAsync(ct));
+        Assert.Null(old.ClipFile);
+        Assert.Null(old.TrackFile);
+        Assert.Null(old.ClipDurationMs);
+
+        await _store.AppendUpdateAsync(old with { ClipFile = "a.mp4", TrackFile = "a.track.json", ClipDurationMs = 14000 }, ct);
+
+        var updated = Assert.Single(await _store.LoadAsync(ct));
+        Assert.Equal("a.mp4", updated.ClipFile);
+        Assert.Equal("a.track.json", updated.TrackFile);
+        Assert.Equal(14000, updated.ClipDurationMs);
+        Assert.Contains("\"clipDurationMs\":14000", await File.ReadAllTextAsync(_store.IndexPath, ct));
+    }
+
+    [Fact]
+    public async Task Retention_CountsAndDeletesClips()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const int fourMb = 4 * 1024 * 1024;
+        var older = WithClip(NewEvent(Now.AddHours(-2), imageBytes: 100, camera: "Alt"), fourMb);
+        var newer = WithClip(NewEvent(Now.AddHours(-1), imageBytes: 100, camera: "Neu"), fourMb);
+        await _store.AppendStartAsync(older, ct);
+        await _store.AppendStartAsync(newer, ct);
+
+        Assert.Equal(fourMb + 100 + 10 + 2, _store.GetFilesSize(older));
+        var removed = await new MotionRetention(_store, _time).RunAsync(7, 6, ct);
+
+        Assert.Equal(1, removed);
+        Assert.Equal([newer.Id], (await _store.LoadAsync(ct)).Select(e => e.Id));
+        Assert.False(File.Exists(_store.GetFullPath(older.ClipFile!)));
+        Assert.False(File.Exists(_store.GetFullPath(older.TrackFile!)));
+        Assert.True(File.Exists(_store.GetFullPath(newer.ClipFile!)));
+    }
+
+    [Fact]
+    public async Task DeleteAll_RemovesClips()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var e = WithClip(NewEvent(Now, imageBytes: 100), 1000);
+        await _store.AppendStartAsync(e, ct);
+
+        await _store.DeleteAllAsync(ct);
+
+        Assert.False(File.Exists(_store.GetFullPath(e.ClipFile!)));
+        Assert.False(File.Exists(_store.GetFullPath(e.TrackFile!)));
+    }
+
     [Fact]
     public async Task Retention_NothingToDo_KeepsIndex()
     {
