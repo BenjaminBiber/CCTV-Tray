@@ -28,19 +28,34 @@ geladen. Das gilt nur, wenn die WebView dieselbe Variante spielt; sonst lädt si
   - Bei einer Master-Playlist wählt er die Variante mit der kleinsten `BANDWIDTH` (FR-202).
   - Er fragt die Media-Playlist im Takt `EXT-X-TARGETDURATION/2` ab, lädt neue Segmente genau einmal (Media-Sequence) und liefert sie als `ReadOnlyMemory<byte>` mit Sequenznummer und Dauer.
   - Bei Lücken in der Sequenz meldet er `Discontinuity`.
+  - Fragmentiertes MP4 (`#EXT-X-MAP`, z. B. die Referenzkameras mit `.mp4`-Segmenten): Das Init-Segment wird einmal
+    geladen und jedem Segment mitgegeben; ein neues Init-Segment gilt als `Discontinuity`. Dekoder und Ereignisbild
+    lesen dann `-f mp4` (Init-Segment, danach die Fragmente) statt `-f mpegts`.
   - Fehler laufen über den vorhandenen Backoff von `StreamLifecycle`.
   - Der Parser ist rein und mit Fixture-Playlists getestet.
   - Segment-Cache: `StreamProxy.SegmentCache` beantwortet GET ohne `Range` auf Nicht-Playlist-URLs (nach der Whitelist-Prüfung) mit dem gespeicherten Content-Type; der Fetcher selbst umgeht ihn per `X-Cctv-Bypass-Cache`. Treffer loggt der Handler als `proxy cache hit`.
 - **Dekodierung**: ein langlaufender ffmpeg-Prozess pro Kamera, im vorhandenen `JobObject`, Start/Stopp wie `FfmpegProcess`:
 
   ```text
-  ffmpeg -hide_banner -loglevel error -nostats -hwaccel auto -f mpegts -i pipe:0 -an
+  ffmpeg -hide_banner -loglevel error -nostats -thread_type slice
+         -probesize 100000 -analyzeduration 500000 -f mpegts -i pipe:0 -an
          -vf fps=2,scale=160:90:flags=area,format=gray -f rawvideo pipe:1
   ```
 
   - Der Fetcher schreibt die Segmente nacheinander nach stdin; jedes 14 400-Byte-Paket auf stdout ist ein Frame.
+  - `-thread_type slice` und das kurze Proben sind nötig: Mit Frame-Threading (Standard, ein Thread je Kern) hält
+    der Dekoder so viele Frames zurück, wie ein Segment hat, und das Proben wartet beim Start auf ein weiteres
+    Segment. Ohne die Optionen lag die Verzögerung vom Segment-Eintreffen bis zum Ereignis bei 2–2,5 s, mit ihnen
+    kommen die Frames eines Segments wenige Millisekunden nach dem Schreiben.
+  - Dekodiert wird per Prozessor, ohne `-hwaccel`: Bei 160×90 Grau mit 2 fps bringt der Grafikchip kaum etwas, belegte
+    aber mit zwei 1080p-Kameras 187 MB je Kamera (Software: 76 MB, 0,17 % CPU auf i7-14700). Entscheidung CCTV-F0002.
   - Bei `Discontinuity` oder Stream-Neustart wird ffmpeg neu gestartet und der Detektor zurückgesetzt.
-  - Ohne ffmpeg (Debug-Build ohne `fetch-ffmpeg`) bleibt die Erkennung aus, mit einer einmaligen Meldung im Kameradialog.
+  - Nach einem Fehler startet die Pipeline mit Backoff (1 s, verdoppelt bis 30 s) neu und setzt nach dem zuletzt
+    verarbeiteten Segment fort, damit das Playlist-Fenster nicht erneut analysiert wird. Ein Dekoder, der von
+    selbst endet, bricht den Lauf sofort ab.
+  - Überwacht werden Kameras mit `enabled` und `motion.enabled`, solange der globale Schalter `motion.enabled` an ist.
+  - Ohne ffmpeg (Debug-Build ohne `fetch-ffmpeg`) bleibt die Erkennung aus, mit einer einmaligen Meldung im Log;
+    `MotionMonitorService.IsUnavailable` steht für die Meldung im Kameradialog bereit.
 - **MotionDetector** (Core, rein, deterministisch):
   - Eingabe: Grau-Frames 160×90.
   - 3×3-Box-Blur, dann Differenz gegen ein laufendes Hintergrundmodell (exponentieller Mittelwert, α = 0,05; in Bewegungsphasen langsamer, α = 0,01).
@@ -118,6 +133,12 @@ tests/CctvTray.Core.Tests/Motion/*
 - `small-box`: bewegtes Rechteck, 1 % Fläche
 - `zone-only`: Bewegung nur oben links
 - `two-phases`: 10 s Ruhe, 5 s Bewegung, 40 s Ruhe
+- `fmp4-box`: wie `moving-box`, aber als fragmentiertes MP4 mit `#EXT-X-MAP`
+
+`--dev-serve-folder` liefert `<clip>/live.m3u8` als simulierten Live-Stream ab dem ersten Abruf aus;
+`tools/verify-motion.ps1` prüft damit Ende-zu-Ende bei geschlossenem Flyout, `tools/measure.ps1 -Motion` misst
+CPU und Arbeitsspeicher je Kamera (SC-203). Die App läuft mit `System.GC.ConserveMemory = 9`, weil die laufend
+geladenen Segmente (~1 MB) sonst den Large Object Heap und damit den Arbeitssatz stark wachsen lassen.
 
 xUnit-Tests für den Detektor nutzen in C# erzeugte Frames, also kein ffmpeg in `dotnet test`. Die Clips
 prüfen den Weg über ffmpeg und den Fetcher Ende-zu-Ende: ausgeliefert über einen lokalen Testserver, z. B.
@@ -126,7 +147,7 @@ den `StreamHttpServer` aus specs/002 im Debug-Modus `--dev-serve-folder`.
 ## Constitution Check
 
 - **I**: Markierung im Retro-Stil (OSD `MOTION`); Ereignisbilder sind Rohbilder. ✅
-- **II Ressourcen**: Abweichung, siehe Constitution v1.2.0. Im Hintergrund laufen nur Kameras, die der Nutzer ausdrücklich überwacht, mit niedrigster Variante, 2 fps Analyse, Hardware-Dekodierung und gemeinsamem Segment-Cache. Der globale Schalter beendet alles. ✅ (nach Amendment)
+- **II Ressourcen**: Abweichung, siehe Constitution v1.2.1. Im Hintergrund laufen nur Kameras, die der Nutzer ausdrücklich überwacht, mit niedrigster Variante, 2 fps Analyse in 160×90 Grau (Software-Dekodierung, ≤ 80 MB je Kamera) und gemeinsamem Segment-Cache. Der globale Schalter beendet alles. ✅ (nach Amendment)
 - **III**: Jede Kamera hat einen eigenen Monitor mit eigener Fehlerbehandlung; Ausfälle erzeugen keine Ereignisse. ✅
 - **IV**: Ereignisse bleiben lokal; keine neuen Netzziele. ✅
 - **V**: Bilddifferenz statt Objekterkennung; vorhandenes ffmpeg wird wiederverwendet. ✅

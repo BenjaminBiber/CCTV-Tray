@@ -31,6 +31,7 @@ public static class HlsPlaylistParser
         long? pendingBandwidth = null;
         TimeSpan? pendingDuration = null;
         var pendingDiscontinuity = false;
+        Uri? currentMap = null;
 
         foreach (var line in lines.Skip(1))
         {
@@ -56,6 +57,12 @@ public static class HlsPlaylistParser
                          && long.TryParse(sequence, NumberStyles.Integer, CultureInfo.InvariantCulture, out var first))
                 {
                     mediaSequence = first;
+                }
+                else if (TryValue(line, "#EXT-X-MAP:", out var map))
+                {
+                    currentMap = ReadAttribute(map, "URI") is { } mapUri && Uri.TryCreate(baseUri, mapUri, out var resolved)
+                        ? resolved
+                        : null;
                 }
                 else if (line == "#EXT-X-DISCONTINUITY")
                 {
@@ -83,7 +90,7 @@ public static class HlsPlaylistParser
             }
             else if (pendingDuration is { } duration)
             {
-                segments.Add(new HlsMediaSegment(mediaSequence + segments.Count, duration, uri, pendingDiscontinuity));
+                segments.Add(new HlsMediaSegment(mediaSequence + segments.Count, duration, uri, pendingDiscontinuity) { InitUri = currentMap });
                 pendingDuration = null;
                 pendingDiscontinuity = false;
             }
@@ -102,6 +109,20 @@ public static class HlsPlaylistParser
 
         value = "";
         return false;
+    }
+
+    private static string? ReadAttribute(string attributes, string name)
+    {
+        foreach (var part in SplitAttributes(attributes))
+        {
+            var eq = part.IndexOf('=', StringComparison.Ordinal);
+            if (eq > 0 && string.Equals(part[..eq].Trim(), name, StringComparison.OrdinalIgnoreCase))
+            {
+                return part[(eq + 1)..].Trim().Trim('"');
+            }
+        }
+
+        return null;
     }
 
     private static long ReadBandwidth(string attributes)
