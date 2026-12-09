@@ -12,6 +12,7 @@
       light-ramp    40 s  Standbild, Helligkeit steigt gleichmäßig an
       moving-box    30 s  bewegtes Rechteck, 3 % Bildfläche
       small-box     30 s  bewegtes Rechteck, 1 % Bildfläche
+      tiny-box      30 s  bewegtes Rechteck, 0,1 % Bildfläche (entferntes Objekt, Empfindlichkeit 10)
       zone-only     30 s  Bewegung nur oben links (Zone x/y/w/h = 0/0/0.35/0.35)
       two-phases    55 s  10 s Ruhe, 5 s Bewegung (3 %), 40 s Ruhe
       fmp4-box      30 s  wie moving-box, aber fragmentiertes MP4 mit Init-Segment (EXT-X-MAP)
@@ -39,13 +40,14 @@ $fps = 15
 $background = "gradients=s=${size}:r=${fps}:c0=0x2c3e50:c1=0x7f8c8d:x0=0:y0=0:x1=1280:y1=720:speed=0:seed=1"
 
 # Bewegte Rechtecke über overlay (wertet x/y je Frame aus; drawbox tut das nicht): 192×144 = 3 % von 1280×720,
-# 96×96 = 1 %. Die Zone von zone-only reicht bis 448×252 px, das Rechteck bleibt mit Rand darin.
+# 96×96 = 1 %, 32×29 = 0,1 %. Die Zone von zone-only reicht bis 448×252 px, das Rechteck bleibt mit Rand darin.
 $clips = [ordered]@{
     'still-noise' = @{ Seconds = 30; Filter = 'noise=alls=12:allf=t' }
     # eq fehlt im LGPL-Build; geq hebt die Helligkeit in 40 s gleichmäßig um 60 Stufen (wie ziehende Wolken).
     'light-ramp'  = @{ Seconds = 40; Filter = "format=yuv420p,geq=lum='clip(lum(X,Y)+60*T/40,0,255)':cb='cb(X,Y)':cr='cr(X,Y)'" }
     'moving-box'  = @{ Seconds = 30; Box = '192x144'; X = '100+400*(1+sin(t*1.3))'; Y = '200+150*(1+cos(t*0.9))' }
     'small-box'   = @{ Seconds = 30; Box = '96x96'; X = '100+450*(1+sin(t*1.7))'; Y = '200+180*(1+cos(t*1.1))' }
+    'tiny-box'    = @{ Seconds = 30; Box = '32x29'; X = '100+500*(1+sin(t*0.9))'; Y = '200+200*(1+cos(t*0.7))' }
     'zone-only'   = @{ Seconds = 30; Box = '96x96'; X = '16+160*(1+sin(t*2))'; Y = '16+60*(1+cos(t*1.5))' }
     'two-phases'  = @{ Seconds = 55; Box = '192x144'; X = '100+400*(1+sin(t*1.3))'; Y = '200+150*(1+cos(t*0.9))'; Enable = 'between(t,10,15)' }
     # Wie moving-box, aber als fragmentiertes MP4 mit Init-Segment (EXT-X-MAP), wie es viele echte Kameras liefern.
