@@ -32,9 +32,14 @@ public sealed class MotionPipeline : IAsyncDisposable
     private readonly Action<MotionChangedEventArgs> _changed;
     private readonly Action<MotionEvent> _stored;
     private readonly SegmentTimeline _timeline = new();
+    private readonly ClipPlanner _clips = new();
+    private readonly MotionClipWriter _clipWriter;
+    private readonly List<Task> _remuxes = [];
+    private readonly Lock _remuxLock = new();
     private readonly MotionEventTracker _tracker;
     private readonly MotionDetector _detector;
     private readonly CancellationTokenSource _cts = new();
+    private volatile MotionClipJob? _clipJob;
     private Task _run = Task.CompletedTask;
     private long? _lastSequence;
     private volatile bool _stoppingDecoder;
@@ -80,6 +85,7 @@ public sealed class MotionPipeline : IAsyncDisposable
         _nameOf = nameOf;
         _changed = changed;
         _stored = stored;
+        _clipWriter = new MotionClipWriter(ffmpegPath, job, loggers.CreateLogger<MotionClipWriter>());
         _tracker = new MotionEventTracker(target.CameraId);
         _detector = new MotionDetector(target.Sensitivity, new ZoneMask(target.IgnoreZones));
     }
@@ -107,7 +113,7 @@ public sealed class MotionPipeline : IAsyncDisposable
         LogReconfigured(_logger, target.Name, _detector.Profile.PixelThreshold, _detector.Profile.MinAreaFraction, target.IgnoreZones.Count);
     }
 
-    /// <summary>Stoppt die Pipeline samt Dekoder und schließt ein offenes Ereignis.</summary>
+    /// <summary>Stoppt die Pipeline samt Dekoder, schließt ein offenes Ereignis und wartet auf laufende Clips.</summary>
     /// <returns>Abschluss.</returns>
     public async ValueTask DisposeAsync()
     {
@@ -116,6 +122,14 @@ public sealed class MotionPipeline : IAsyncDisposable
         await _run.ConfigureAwait(false);
         _cts.Dispose();
         LogStopped(_logger, _target.Name, watch.ElapsedMilliseconds);
+
+        Task[] pending;
+        lock (_remuxLock)
+        {
+            pending = [.. _remuxes];
+        }
+
+        await Task.WhenAll(pending).ConfigureAwait(false);
     }
 
     private async Task RunAsync(CancellationToken cancellationToken)
@@ -214,6 +228,7 @@ public sealed class MotionPipeline : IAsyncDisposable
                 if (decoder is null)
                 {
                     _timeline.Reset();
+                    _clips.Reset();
                     _detector.Reset();
                     _stoppingDecoder = false;
                     decoder = MotionDecoderProcess.Start(
@@ -228,6 +243,12 @@ public sealed class MotionPipeline : IAsyncDisposable
                 }
 
                 _timeline.Add(segment, arrived);
+                if (_clips.Add(segment) is { } capped && _clipJob is { } job)
+                {
+                    // Die Bewegung läuft weiter, der Clip endet an der Höchstdauer.
+                    StartRemux(job, capped);
+                }
+
                 if (!await decoder.WriteAsync(segment.Bytes, cancellationToken).ConfigureAwait(false))
                 {
                     break;
@@ -292,11 +313,13 @@ public sealed class MotionPipeline : IAsyncDisposable
     private async Task AnalyzeFramesAsync(MotionDecoderProcess decoder, CancellationToken cancellationToken)
     {
         long index = 0;
+        (TimeSpan Time, MotionBox Box)? previous = null;
         await foreach (var frame in decoder.ReadFramesAsync(cancellationToken).ConfigureAwait(false))
         {
             var streamTime = index++ * MotionFfmpegArguments.FrameInterval;
             Interlocked.Increment(ref _frames);
             var result = _detector.Process(frame.Span, streamTime);
+            _clips.Observe(streamTime);
             if (result.Active)
             {
                 _tracker.Observe(result.Fraction);
@@ -308,8 +331,25 @@ public sealed class MotionPipeline : IAsyncDisposable
             }
             else if (result.Transition == MotionTransition.MotionEnded)
             {
-                await EndOpenEventAsync().ConfigureAwait(false);
+                await EndOpenEventAsync(streamTime).ConfigureAwait(false);
             }
+
+            if (_clipJob is { } job)
+            {
+                // Das Bild vor dem Beginn zählte schon zur Bewegung (MotionDetector.FramesToStart): Der Rahmen erscheint mit ihr.
+                if (result.Transition == MotionTransition.MotionStarted && previous is { } before
+                    && _clips.ClipTime(before.Time) is { } beforeTime)
+                {
+                    job.Track.Add(beforeTime, before.Box);
+                }
+
+                if (result.Active && result.Box is { } box && _clips.ClipTime(streamTime) is { } clipTime)
+                {
+                    job.Track.Add(clipTime, box);
+                }
+            }
+
+            previous = result.Box is { } current ? (streamTime, current) : null;
         }
     }
 
@@ -320,6 +360,13 @@ public sealed class MotionPipeline : IAsyncDisposable
         var start = position is null || position.EstimatedUtc > now ? now : position.EstimatedUtc;
         var name = _nameOf(_target.CameraId) ?? _target.Name;
         var started = _tracker.Start(name, start, result.Fraction);
+        var clipStart = _clips.Start(streamTime);
+        var (clipFile, trackFile) = _tracker.ClipFilesOf(started);
+        _clipJob = clipStart is null ? null : new MotionClipJob(started.Id, clipFile, trackFile);
+        if (clipStart is { } clipBegin)
+        {
+            LogClipStarted(_logger, name, (streamTime - clipBegin).TotalSeconds);
+        }
 
         var grabbed = position is not null && await _grabber.GrabAsync(
             _ffmpegPath,
@@ -351,12 +398,26 @@ public sealed class MotionPipeline : IAsyncDisposable
         _stored(motionEvent);
     }
 
-    private async Task EndOpenEventAsync()
+    /// <summary>Schließt ein offenes Ereignis und beendet dessen Clip.</summary>
+    /// <param name="streamTime">Dekoder-Zeit des letzten Bilds der Bewegung; <c>null</c> = alle gehaltenen Segmente (Dekoder-Stopp).</param>
+    private async Task EndOpenEventAsync(TimeSpan? streamTime = null)
     {
+        var job = _clipJob;
+        if (_clips.Stop(streamTime) is { } clip && job is not null)
+        {
+            StartRemux(job, clip);
+        }
+
         var ended = _tracker.End(_time.GetUtcNow());
         if (ended is null)
         {
             return;
+        }
+
+        _clipJob = null;
+        if (job is not null && job.EventId == ended.Id)
+        {
+            ended = job.EventEnded(ended);
         }
 
         try
@@ -371,6 +432,50 @@ public sealed class MotionPipeline : IAsyncDisposable
         LogMotionEnded(_logger, ended.CameraName, ended.Id, (ended.EndUtc!.Value - ended.StartUtc).TotalSeconds, ended.Peak);
         Raise(new MotionChangedEventArgs(_target.CameraId, false, 0, null));
         _stored(ended);
+    }
+
+    private void StartRemux(MotionClipJob job, ClipSegments clip)
+    {
+        var camera = _target.Name;
+        var task = Task.Run(() => RemuxAsync(job, clip, camera));
+        lock (_remuxLock)
+        {
+            _remuxes.RemoveAll(t => t.IsCompleted);
+            _remuxes.Add(task);
+        }
+    }
+
+    private async Task RemuxAsync(MotionClipJob job, ClipSegments clip, string camera)
+    {
+        try
+        {
+            var written = await _clipWriter.WriteAsync(clip, _store.GetFullPath(job.ClipFile), camera).ConfigureAwait(false);
+            var hasTrack = false;
+            if (written)
+            {
+                try
+                {
+                    await File.WriteAllTextAsync(_store.GetFullPath(job.TrackFile), job.Track.Serialize(clip.Duration)).ConfigureAwait(false);
+                    hasTrack = true;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    LogStoreFailed(_logger, ex, camera);
+                }
+            }
+
+            var update = job.ClipFinished(written ? (long)Math.Round(clip.Duration.TotalMilliseconds) : null, hasTrack);
+            if (update is not null)
+            {
+                await _store.AppendUpdateAsync(update).ConfigureAwait(false);
+                _stored(update);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Ein fehlgeschlagener Clip lässt das Ereignis mit Standbild bestehen.
+            LogFailed(_logger, ex, camera);
+        }
     }
 
     private void Raise(MotionChangedEventArgs args)
@@ -388,6 +493,9 @@ public sealed class MotionPipeline : IAsyncDisposable
     // Kein [LoggerMessage]: Der Generator läuft im WPF-Hilfsprojekt (*_wpftmp.csproj) ab SDK 10.0.4xx doppelt (CS0757/CS0102).
     private static void LogReconfigured(ILogger logger, string camera, double threshold, double area, int zones) =>
         logger.LogInformation("Bewegung {Camera}: Erkennung neu eingestellt ohne Neustart (Δ ≥ {Threshold:0.#}, Fläche ≥ {Area:P1}, {Zones} Zonen)", camera, threshold, area, zones);
+
+    private static void LogClipStarted(ILogger logger, string camera, double preRoll) =>
+        logger.LogInformation("Bewegung {Camera}: Clip beginnt {PreRoll:0.0} s vor dem Ereignis", camera, preRoll);
 
     private static void LogStarting(ILogger logger, string camera, double threshold, double area, int zones) =>
         logger.LogInformation("Bewegung {Camera}: Pipeline startet (Δ ≥ {Threshold:0.#}, Fläche ≥ {Area:P1}, {Zones} Zonen)", camera, threshold, area, zones);

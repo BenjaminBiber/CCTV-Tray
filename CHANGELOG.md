@@ -7,6 +7,14 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Added
+
+- **Videoclip pro Bewegungsereignis**: Zu jedem Ereignis entsteht neben dem Standbild ein MP4 ohne Ton
+  (`<Kamera>_<HHmmss>.mp4`) von etwa 5 s vor Beginn bis zum Ende der Bewegung, höchstens 60 s – ohne Neukodierung
+  aus den ohnehin geladenen Segmenten, abspielbar auch im Windows Media Player. Dazu kommt die Spur des erkannten
+  Bereichs (`.track.json`) für den roten Rahmen in einer späteren Vollbild-Ansicht. Clips zählen zur
+  Aufbewahrungsgrenze und werden mit dem Ereignis gelöscht; schlägt ein Clip fehl, bleibt das Ereignis mit Standbild.
+
 ### Changed
 
 - **Bewegungserkennung** findet kleinere, entfernte Objekte: Analyse in 320×180 statt 160×90, Empfindlichkeit 10
