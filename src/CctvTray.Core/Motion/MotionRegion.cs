@@ -7,7 +7,8 @@ namespace CctvTray.Core.Motion;
 /// <param name="MaxX">Rechte Spalte.</param>
 /// <param name="MaxY">Untere Zeile.</param>
 /// <param name="Label">Kennung der Region in der Label-Karte ihres Bilds (ab 1).</param>
-internal readonly record struct MotionRegion(int Count, int MinX, int MinY, int MaxX, int MaxY, int Label)
+/// <param name="Track">Anzahl aufeinanderfolgender Bilder, über die die Region zusammenhängend überlappt (0 = keine Spur).</param>
+internal readonly record struct MotionRegion(int Count, int MinX, int MinY, int MaxX, int MaxY, int Label, int Track = 1)
 {
     /// <summary>
     /// Mindestanteil der Pixel, die schon zur passenden Region des vorherigen Analysebilds gehörten

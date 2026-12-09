@@ -194,7 +194,7 @@ public sealed class MotionDetector
         Array.Clear(_labelsNow);
         var (largest, minX, minY, maxX, maxY) = FindRegions(minCount);
         var fraction = _evaluated == 0 ? 0 : largest / (double)_evaluated;
-        var (counted, matched) = Evaluate();
+        var (counted, matched) = Evaluate(timestamp >= _warmUpUntil);
         (_previous, _current) = (_current, _previous);
         (_labelsBefore, _labelsNow) = (_labelsNow, _labelsBefore);
         _previousCount = _currentCount;
@@ -255,27 +255,35 @@ public sealed class MotionDetector
 
     /// <summary>
     /// Zählt das Bild? Eine Region ab <see cref="LargeAreaFraction"/> zählt allein, sonst muss eine Region zu einer
-    /// Region des vorherigen Bilds passen (<see cref="MotionRegion.Matches"/>).
+    /// Region des vorherigen Bilds passen (<see cref="MotionRegion.Matches"/>) und die Spur so über
+    /// <see cref="SensitivityProfile.TrackFrames"/> Bilder reichen. Merkt die Spurlänge je Region für das nächste Bild.
     /// </summary>
-    private (bool Counted, bool Matched) Evaluate()
+    /// <param name="track">Spuren fortsetzen? In der Aufwärmphase nicht, da der Hintergrund dort noch unfertig ist.</param>
+    private (bool Counted, bool Matched) Evaluate(bool track)
     {
         var large = LargeAreaFraction * _evaluated;
         var counted = false;
+        var matched = false;
         for (var c = 0; c < _currentCount; c++)
         {
             var region = _current[c];
-            for (var p = 0; p < _previousCount; p++)
+            var length = 1;
+            for (var p = 0; track && p < _previousCount; p++)
             {
-                if (region.Matches(_previous[p]) && PixelOverlap(region, _previous[p]) >= MotionRegion.MinPixelOverlap * region.Count)
+                var before = _previous[p];
+                if (before.Track >= length && region.Matches(before)
+                    && PixelOverlap(region, before) >= MotionRegion.MinPixelOverlap * region.Count)
                 {
-                    return (true, true);
+                    length = before.Track + 1;
                 }
             }
 
+            _current[c] = region with { Track = track ? length : 0 };
+            matched |= length >= _profile.TrackFrames;
             counted |= region.Count >= large;
         }
 
-        return (counted, false);
+        return (counted || matched, matched);
     }
 
     /// <summary>Pixel von <paramref name="now"/>, die schon zu <paramref name="before"/> gehörten.</summary>
