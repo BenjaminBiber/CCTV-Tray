@@ -1,0 +1,64 @@
+<Window x:Class="CctvTray.App.Dialogs.MotionEventsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:dialogs="clr-namespace:CctvTray.App.Dialogs"
+        dialogs:DialogClose.CloseOnCancel="True"
+        Title="Bewegungen – CCTV Tray"
+        AutomationProperties.AutomationId="MotionEventsWindow"
+        Style="{StaticResource Retro.Window}"
+        Width="640"
+        Height="520"
+        MinWidth="480"
+        MinHeight="320"
+        WindowStartupLocation="CenterScreen">
+    <DockPanel Margin="20">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Retro.Heading}" Text="BEWEGUNGEN" />
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock Text="Kamera:" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}" MinWidth="200"
+                      DisplayMemberPath="Name" AutomationProperties.AutomationId="CameraFilter" />
+            <TextBlock Text="{Binding Summary}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                       Foreground="{StaticResource Retro.Muted}" AutomationProperties.AutomationId="Summary" />
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Right" Content="Schließen" IsCancel="True"
+                    AutomationProperties.AutomationId="CloseButton" />
+            <StackPanel Orientation="Horizontal">
+                <Button Content="Kamera anzeigen" Command="{Binding ShowCameraCommand}" Margin="0,0,8,0"
+                        AutomationProperties.AutomationId="ShowCameraButton" />
+                <Button Content="Ordner öffnen" Click="OnOpenFolder" Margin="0,0,8,0"
+                        AutomationProperties.AutomationId="OpenFolderButton" />
+                <Button Content="Alle löschen" Click="OnDeleteAll"
+                        AutomationProperties.AutomationId="DeleteAllButton" />
+            </StackPanel>
+        </DockPanel>
+        <!-- Virtualisiert: Vorschaubilder laden erst, wenn die Zeile sichtbar wird (MotionEventRow.Thumbnail). -->
+        <ListView ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                  ScrollViewer.CanContentScroll="True"
+                  MouseDoubleClick="OnRowDoubleClick" AutomationProperties.AutomationId="EventList">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="Bild" Width="100">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Width="80" Height="45" Background="{StaticResource Retro.Background}">
+                                    <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                                </Border>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="Kamera" Width="170">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding CameraName}" AutomationProperties.AutomationId="EventCamera" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="Zeit" Width="170" DisplayMemberBinding="{Binding TimeText}" />
+                    <GridViewColumn Header="Dauer" Width="100" DisplayMemberBinding="{Binding DurationText}" />
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </DockPanel>
+</Window>

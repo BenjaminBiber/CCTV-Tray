@@ -48,6 +48,7 @@ public partial class App : Application
     private bool _hotkeyConflictNotified;
     private SettingsWindow? _settingsWindow;
     private AboutWindow? _aboutWindow;
+    private MotionEventsWindow? _motionEventsWindow;
     private StreamWindow? _streamWindow;
 #if DEBUG
     private bool _devReopen;
@@ -112,6 +113,7 @@ public partial class App : Application
         menu.AutostartToggled += (_, enabled) => SetAutostart(enabled);
         menu.IsMotionEnabled = () => _settings.Current.Motion.Enabled;
         menu.MotionToggled += (_, enabled) => SaveMotionEnabled(enabled);
+        menu.MotionEventsRequested += (_, _) => OpenMotionEvents();
         menu.OpenConfigRequested += (_, _) => OpenConfigFile();
         menu.ReloadConfigRequested += (_, _) => ReloadConfig();
         menu.UpdatesRequested += (_, _) => _ = _updates.CheckAsync(manual: true);
@@ -198,6 +200,12 @@ public partial class App : Application
         }
 
         _devReopen = e.Args.Contains("--dev-reopen");
+
+        if (e.Args.Contains("--dev-motion-events"))
+        {
+            // Für tools/verify-motion-list.ps1: „Bewegungen…“ ohne Tray-Rechtsklick öffnen.
+            Dispatcher.BeginInvoke(OpenMotionEvents, DispatcherPriority.ApplicationIdle);
+        }
 
         if (e.Args.Contains("--dev-stream-dialog"))
         {
@@ -827,6 +835,37 @@ public partial class App : Application
         _aboutWindow.Show();
         _aboutWindow.Activate();
         _logger.LogInformation("Dialog Über geöffnet");
+    }
+
+    private void OpenMotionEvents()
+    {
+        if (_motionEventsWindow is not null)
+        {
+            _motionEventsWindow.Activate();
+            return;
+        }
+
+        _flyout.Hide();
+        var monitor = _services.GetRequiredService<MotionMonitorService>();
+        var viewModel = new MotionEventsViewModel(monitor.Store);
+        void OnStored(object? sender, Core.Motion.MotionEvent stored) => Dispatcher.BeginInvoke(() => viewModel.OnEventStored(stored));
+        viewModel.ShowCameraRequested += (_, cameraId) =>
+        {
+            _logger.LogInformation("Bewegungen: Kamera {Camera} anzeigen", cameraId);
+            _flyout.SendMotionView("select", cameraId);
+            _flyout.Show();
+        };
+        monitor.EventStored += OnStored;
+        _motionEventsWindow = new MotionEventsWindow(viewModel);
+        _motionEventsWindow.Closed += (_, _) =>
+        {
+            monitor.EventStored -= OnStored;
+            _motionEventsWindow = null;
+            OnDialogClosed("Bewegungen", OpenMotionEvents);
+        };
+        _motionEventsWindow.Show();
+        _motionEventsWindow.Activate();
+        _logger.LogInformation("Dialog Bewegungen geöffnet ({Folder})", monitor.Store.Folder);
     }
 
     private void OnDialogClosed(string name, Action reopen)

@@ -51,6 +51,9 @@ public partial class TrayMenu
     /// <summary>Häkchen „Bewegungserkennung“ umgeschaltet; Argument ist der neue Zustand.</summary>
     public event EventHandler<bool>? MotionToggled;
 
+    /// <summary>„Bewegungen…“.</summary>
+    public event EventHandler? MotionEventsRequested;
+
     /// <summary>Liest den Schalter „Bewegungserkennung“ beim Öffnen des Menüs; ohne Setzen bleibt er sichtbar aus.</summary>
     public Func<bool>? IsMotionEnabled { get; set; }
 
@@ -171,6 +174,8 @@ public partial class TrayMenu
     private void OnStopStream(object sender, RoutedEventArgs e) => StopStreamRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnCopyLink(object sender, RoutedEventArgs e) => CopyLinkRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnMotionEvents(object sender, RoutedEventArgs e) => MotionEventsRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
