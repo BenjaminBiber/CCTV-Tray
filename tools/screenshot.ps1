@@ -155,4 +155,13 @@ try {
 } finally { StopApp $app }
 
 Remove-Item -Recurse -Force $cfg -ErrorAction SilentlyContinue
+
+# --- Bewegungserkennung: Aufnahmen der Prüfskripte mit den synthetischen Prüfclips (tools/make-motion-clips.ps1) ---
+# verify-motion-zones.ps1 nimmt den Zonen-Editor auf (Clip zone-only), verify-motion-list.ps1 das Fenster „Bewegungen“.
+foreach ($pair in @(@('verify-motion-zones.ps1', 'zone-editor.png', 'motion-zones.png'), @('verify-motion-list.ps1', 'motion-list.png', 'motion-list.png'))) {
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot $pair[0]) | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "$($pair[0]) fehlgeschlagen" }
+    Copy-Item (Join-Path $root "artifacts/$($pair[1])") (Join-Path $out $pair[2])
+    Write-Host "OK    $($pair[2])"
+}
 Write-Host "Fertig: $out"

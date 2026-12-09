@@ -13,7 +13,7 @@ namespace CctvTray.App.Motion;
 /// Debug-Argument <c>--dev-serve-folder &lt;ordner&gt; [--dev-serve-port &lt;port&gt;]</c>: liefert einen Ordner unter
 /// <c>http://127.0.0.1:&lt;port&gt;/</c> aus, damit die Prüfclips aus <c>tools/make-motion-clips.ps1</c> als Kameras
 /// eingetragen werden können. <c>&lt;clip&gt;/live.m3u8</c> spielt <c>&lt;clip&gt;/index.m3u8</c> als Live-Stream ab dem
-/// ersten Abruf ab (<see cref="SimulatedLivePlaylist"/>).
+/// ersten Abruf ab (<see cref="SimulatedLivePlaylist"/>), <c>&lt;clip&gt;/loop.m3u8</c> wiederholt ihn endlos.
 /// </summary>
 public sealed class DevServeFolder : IAsyncDisposable
 {
@@ -28,6 +28,9 @@ public sealed class DevServeFolder : IAsyncDisposable
 
     /// <summary>Name der simulierten Live-Playlist im Clipordner.</summary>
     public const string LiveName = "live.m3u8";
+
+    /// <summary>Name der endlos wiederholten Live-Playlist im Clipordner (Dauertest).</summary>
+    public const string LoopName = "loop.m3u8";
 
     private readonly string _folder;
     private readonly int _port;
@@ -83,9 +86,10 @@ public sealed class DevServeFolder : IAsyncDisposable
             return;
         }
 
-        if (Path.GetFileName(path).Equals(LiveName, StringComparison.OrdinalIgnoreCase))
+        var name = Path.GetFileName(path);
+        if (name.Equals(LiveName, StringComparison.OrdinalIgnoreCase) || name.Equals(LoopName, StringComparison.OrdinalIgnoreCase))
         {
-            await ServeLiveAsync(context, path).ConfigureAwait(false);
+            await ServeLiveAsync(context, path, loop: name.Equals(LoopName, StringComparison.OrdinalIgnoreCase)).ConfigureAwait(false);
             return;
         }
 
@@ -104,7 +108,7 @@ public sealed class DevServeFolder : IAsyncDisposable
         await context.Response.SendFileAsync(path).ConfigureAwait(false);
     }
 
-    private async Task ServeLiveAsync(HttpContext context, string livePath)
+    private async Task ServeLiveAsync(HttpContext context, string livePath, bool loop)
     {
         var vodPath = Path.Combine(Path.GetDirectoryName(livePath)!, "index.m3u8");
         if (!File.Exists(vodPath))
@@ -129,6 +133,6 @@ public sealed class DevServeFolder : IAsyncDisposable
         });
         context.Response.ContentType = "application/vnd.apple.mpegurl";
         context.Response.Headers.CacheControl = "no-cache";
-        await context.Response.WriteAsync(SimulatedLivePlaylist.Build(vod, _time.GetElapsedTime(first))).ConfigureAwait(false);
+        await context.Response.WriteAsync(SimulatedLivePlaylist.Build(vod, _time.GetElapsedTime(first), loop)).ConfigureAwait(false);
     }
 }
