@@ -6,8 +6,15 @@ namespace CctvTray.Core.Motion;
 /// <param name="MinY">Obere Zeile.</param>
 /// <param name="MaxX">Rechte Spalte.</param>
 /// <param name="MaxY">Untere Zeile.</param>
-internal readonly record struct MotionRegion(int Count, int MinX, int MinY, int MaxX, int MaxY)
+/// <param name="Label">Kennung der Region in der Label-Karte ihres Bilds (ab 1).</param>
+internal readonly record struct MotionRegion(int Count, int MinX, int MinY, int MaxX, int MaxY, int Label)
 {
+    /// <summary>
+    /// Mindestanteil der Pixel, die schon zur passenden Region des vorherigen Analysebilds gehörten
+    /// (Pixel-Überlappung, Entscheidung CCTV-F0004 O1).
+    /// </summary>
+    public const double MinPixelOverlap = 0.2;
+
     /// <summary>
     /// Passt die Region zeitlich zu <paramref name="other"/>? Die um 25 % vergrößerten Bounding-Boxen schneiden sich
     /// und das Flächenverhältnis liegt zwischen 1:3 und 3:1.
