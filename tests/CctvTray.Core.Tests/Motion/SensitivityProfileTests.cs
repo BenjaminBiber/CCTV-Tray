@@ -9,7 +9,7 @@ public class SensitivityProfileTests
     {
         Assert.Equal(new SensitivityProfile(40, 0.03), SensitivityProfile.For(1));
         Assert.Equal(new SensitivityProfile(25, 0.008), SensitivityProfile.For(5));
-        Assert.Equal(new SensitivityProfile(12, 0.001), SensitivityProfile.For(10));
+        Assert.Equal(new SensitivityProfile(12, 0.001, 3),SensitivityProfile.For(10));
     }
 
     [Fact]
