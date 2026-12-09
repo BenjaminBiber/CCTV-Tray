@@ -32,13 +32,13 @@ public class MotionDetectorTests
     }
 
     [Theory]
-    [InlineData(16, 9)]  // 144 px = 1 %
-    [InlineData(24, 18)] // 432 px = 3 %
+    [InlineData(32, 18)] // 576 px = 1 %
+    [InlineData(48, 36)] // 1728 px = 3 %
     public void MovingRectangle_StartsOnSecondFrameAboveThreshold(int w, int h)
     {
         var factory = new FrameFactory();
         var frames = Enumerable.Range(0, 20).Select(i =>
-            i < WarmUpFrames ? factory.Frame() : factory.Frame(rect: (10 + ((i - WarmUpFrames) * 4), 30, w, h)));
+            i < WarmUpFrames ? factory.Frame() : factory.Frame(rect: (20 + ((i - WarmUpFrames) * 8), 60, w, h)));
         var detector = new MotionDetector(5);
 
         var results = Run(detector, frames);
@@ -51,13 +51,60 @@ public class MotionDetectorTests
         Assert.NotNull(results[^1].Box);
     }
 
+    [Theory]
+    [InlineData(10, 1)]
+    [InlineData(5, 0)]
+    public void TinyObject_DetectedOnlyAtHighSensitivity(int sensitivity, int expectedStarts)
+    {
+        // 10×6 = 60 px ≈ 0,1 % von 320×180
+        var factory = new FrameFactory();
+        var frames = Enumerable.Range(0, 30).Select(i =>
+            i < WarmUpFrames ? factory.Frame() : factory.Frame(rect: (100 + ((i - WarmUpFrames) * 4), 120, 10, 6)));
+
+        var results = Run(new MotionDetector(sensitivity), frames);
+
+        Assert.Equal(expectedStarts, Count(results, MotionTransition.MotionStarted));
+        if (expectedStarts > 0)
+        {
+            var box = results[^1].Box!.Value;
+            Assert.InRange(box.Width * MotionDetector.FrameWidth, 10, 14);
+            Assert.InRange(box.Height * MotionDetector.FrameHeight, 6, 10);
+        }
+    }
+
+    [Fact]
+    public void ScatteredSinglePixels_TwoPercent_ReportNothingAtHighSensitivity()
+    {
+        var factory = new FrameFactory();
+        var rain = new Random(7);
+        var drops = MotionDetector.FrameSize / 50; // 2 %
+        var frames = Enumerable.Range(0, 60).Select(i =>
+        {
+            var frame = factory.Frame();
+            if (i >= WarmUpFrames)
+            {
+                for (var d = 0; d < drops; d++)
+                {
+                    frame[rain.Next(MotionDetector.FrameSize)] = 180; // Δ 60 zum Grund
+                }
+            }
+
+            return frame;
+        });
+
+        var results = Run(new MotionDetector(10), frames);
+
+        Assert.Contains(results, r => !r.WarmingUp && r.Box is not null); // Rauschen ist als Änderung sichtbar
+        Assert.Equal(0, Count(results, MotionTransition.MotionStarted));
+    }
+
     [Fact]
     public void MovementOnlyInIgnoreZone_ReportsNothing()
     {
         var factory = new FrameFactory();
         var mask = new ZoneMask([new IgnoreZone { X = 0, Y = 0, Width = 0.3, Height = 0.3 }]);
         var frames = Enumerable.Range(0, 40).Select(i =>
-            i < WarmUpFrames ? factory.Frame() : factory.Frame(rect: (2 + (i % 8 * 3), 4, 16, 9)));
+            i < WarmUpFrames ? factory.Frame() : factory.Frame(rect: (4 + (i % 8 * 6), 8, 32, 18)));
 
         var results = Run(new MotionDetector(5, mask), frames);
 
@@ -77,7 +124,7 @@ public class MotionDetectorTests
                 detector.Configure(7, new ZoneMask([new IgnoreZone { X = 0, Y = 0, Width = 0.3, Height = 0.3 }]));
             }
 
-            var frame = i < WarmUpFrames ? factory.Frame() : factory.Frame(rect: (2 + (i % 8 * 3), 4, 16, 9));
+            var frame = i < WarmUpFrames ? factory.Frame() : factory.Frame(rect: (4 + (i % 8 * 6), 8, 32, 18));
             results.Add(detector.Process(frame, FrameFactory.At(i)));
         }
 
@@ -108,7 +155,7 @@ public class MotionDetectorTests
     {
         var factory = new FrameFactory();
         var frames = Enumerable.Range(0, 40).Select(i =>
-            i is >= WarmUpFrames and < 10 ? factory.Frame(rect: (10 + (i * 4), 30, 24, 18)) : factory.Frame());
+            i is >= WarmUpFrames and < 10 ? factory.Frame(rect: (20 + (i * 8), 60, 48, 36)) : factory.Frame());
         var detector = new MotionDetector(5);
 
         var results = Run(detector, frames);
@@ -125,7 +172,7 @@ public class MotionDetectorTests
     public void WarmUp_NoReportDuringFirstThreeSeconds()
     {
         var factory = new FrameFactory();
-        var frames = Enumerable.Range(0, 12).Select(i => factory.Frame(rect: (10 + (i * 4), 30, 24, 18)));
+        var frames = Enumerable.Range(0, 12).Select(i => factory.Frame(rect: (20 + (i * 8), 60, 48, 36)));
 
         var results = Run(new MotionDetector(5), frames);
 

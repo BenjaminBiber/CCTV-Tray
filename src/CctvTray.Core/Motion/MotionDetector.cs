@@ -1,18 +1,18 @@
 namespace CctvTray.Core.Motion;
 
 /// <summary>
-/// Bilddifferenz-Detektor für Grau-Frames 160×90 (specs/003 plan.md › MotionDetector): 3×3-Box-Blur,
+/// Bilddifferenz-Detektor für Grau-Frames 320×180 (specs/003 plan.md › MotionDetector): 3×3-Box-Blur,
 /// Differenz gegen ein exponentiell gemitteltes Hintergrundmodell, Ignorier-Zonen, Lichtwechsel-Schutz,
-/// Start nach 2 Frames über der Schwelle und Ende nach 5 s darunter. Deterministisch; nach dem Konstruktor
+/// Mindestfläche gegen die größte 8-zusammenhängende Region geänderter Pixel (verstreutes Rauschen zählt nicht), Start nach 2 Frames über der Schwelle und Ende nach 5 s darunter. Deterministisch; nach dem Konstruktor
 /// keine Allokation pro Frame. Nicht threadsicher.
 /// </summary>
 public sealed class MotionDetector
 {
     /// <summary>Breite eines Analyse-Frames.</summary>
-    public const int FrameWidth = 160;
+    public const int FrameWidth = 320;
 
     /// <summary>Höhe eines Analyse-Frames.</summary>
-    public const int FrameHeight = 90;
+    public const int FrameHeight = 180;
 
     /// <summary>Bytes pro Frame (8 bit Grau).</summary>
     public const int FrameSize = FrameWidth * FrameHeight;
@@ -37,6 +37,8 @@ public sealed class MotionDetector
 
     private readonly float[] _background = new float[FrameSize];
     private readonly byte[] _blurred = new byte[FrameSize];
+    private readonly bool[] _changed = new bool[FrameSize];
+    private readonly int[] _stack = new int[FrameSize];
     private readonly Lock _sync = new();
     private ZoneMask _mask;
     private int _evaluated;
@@ -139,39 +141,33 @@ public sealed class MotionDetector
         }
 
         var threshold = _profile.PixelThreshold;
-        int changed = 0, minX = FrameWidth, minY = FrameHeight, maxX = -1, maxY = -1;
-        for (var y = 0; y < FrameHeight; y++)
+        var changed = 0;
+        for (var i = 0; i < FrameSize; i++)
         {
-            var row = y * FrameWidth;
-            for (var x = 0; x < FrameWidth; x++)
+            var hit = !_mask.IsIgnored(i) && Math.Abs(_blurred[i] - _background[i]) >= threshold;
+            _changed[i] = hit;
+            if (hit)
             {
-                var i = row + x;
-                if (_mask.IsIgnored(i) || Math.Abs(_blurred[i] - _background[i]) < threshold)
-                {
-                    continue;
-                }
-
                 changed++;
-                minX = Math.Min(minX, x);
-                maxX = Math.Max(maxX, x);
-                minY = Math.Min(minY, y);
-                maxY = Math.Max(maxY, y);
             }
         }
 
-        var fraction = _evaluated == 0 ? 0 : changed / (double)_evaluated;
+        var total = _evaluated == 0 ? 0 : changed / (double)_evaluated;
 
-        if (fraction > LightChangeFraction)
+        if (total > LightChangeFraction)
         {
             var wasActive = _active;
             Reset();
             Rebuild(timestamp);
             return new MotionFrameResult(
-                false, fraction, null, wasActive ? MotionTransition.MotionEnded : MotionTransition.None, true, true);
+                false, total, null, wasActive ? MotionTransition.MotionEnded : MotionTransition.None, true, true);
         }
 
+        var (largest, minX, minY, maxX, maxY) = LargestRegion();
+        var fraction = _evaluated == 0 ? 0 : largest / (double)_evaluated;
+
         UpdateBackground(_active ? ActiveAlpha : IdleAlpha);
-        MotionBox? box = changed == 0
+        MotionBox? box = largest == 0
             ? null
             : new MotionBox(
                 minX / (double)FrameWidth,
@@ -185,7 +181,7 @@ public sealed class MotionDetector
         }
 
         var transition = MotionTransition.None;
-        if (changed > 0 && fraction >= _profile.MinAreaFraction)
+        if (largest > 0 && fraction >= _profile.MinAreaFraction)
         {
             _aboveInRow++;
             _lastAbove = timestamp;
@@ -206,6 +202,57 @@ public sealed class MotionDetector
         }
 
         return new MotionFrameResult(_active, fraction, box, transition, false, false);
+    }
+
+    /// <summary>
+    /// Sucht per iterativem Flood-Fill die größte 8-zusammenhängende Region in <see cref="_changed"/>; besuchte Pixel
+    /// werden dabei gelöscht. Nutzt nur die vorab angelegten Puffer.
+    /// </summary>
+    private (int Count, int MinX, int MinY, int MaxX, int MaxY) LargestRegion()
+    {
+        (int Count, int MinX, int MinY, int MaxX, int MaxY) best = (0, 0, 0, -1, -1);
+        for (var start = 0; start < FrameSize; start++)
+        {
+            if (!_changed[start])
+            {
+                continue;
+            }
+
+            _changed[start] = false;
+            var top = 0;
+            _stack[top++] = start;
+            int count = 0, minX = FrameWidth, minY = FrameHeight, maxX = -1, maxY = -1;
+            while (top > 0)
+            {
+                var i = _stack[--top];
+                var x = i % FrameWidth;
+                var y = i / FrameWidth;
+                count++;
+                minX = Math.Min(minX, x);
+                maxX = Math.Max(maxX, x);
+                minY = Math.Min(minY, y);
+                maxY = Math.Max(maxY, y);
+                for (var ny = Math.Max(0, y - 1); ny <= Math.Min(FrameHeight - 1, y + 1); ny++)
+                {
+                    for (var nx = Math.Max(0, x - 1); nx <= Math.Min(FrameWidth - 1, x + 1); nx++)
+                    {
+                        var n = (ny * FrameWidth) + nx;
+                        if (_changed[n])
+                        {
+                            _changed[n] = false;
+                            _stack[top++] = n;
+                        }
+                    }
+                }
+            }
+
+            if (count > best.Count)
+            {
+                best = (count, minX, minY, maxX, maxY);
+            }
+        }
+
+        return best;
     }
 
     private void Rebuild(TimeSpan timestamp)
