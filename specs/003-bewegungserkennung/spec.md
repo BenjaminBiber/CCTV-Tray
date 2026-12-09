@@ -20,6 +20,12 @@
 - Q: Nach dem Umschalten? → A: Nach 30 s ohne Bewegung zurück zum vorherigen Zustand (Raster bzw. Monitor wieder zu). Bewegt sich eine andere überwachte Kamera, wechselt die Ansicht dorthin.
 - Q: Vorrang? → A: Hat der Nutzer in den letzten 60 s selbst etwas bedient, wird nicht umgeschaltet, nur markiert.
 
+### Session 2026-12-09
+
+- Q: Was zeigt die Vollbild-Ansicht? → A: Einen kurzen Videoclip pro Ereignis (ab jetzt aufgezeichnet), nicht nur das Standbild.
+- Q: Bedienung im Vollbild? → A: Pfeiltasten vor/zurück, erkannter Bereich rot umrahmt (umschaltbar), Löschen und Speichern. Kein OSD mit Infos.
+- Q: Wo öffnet sie sich? → A: Per Doppelklick im Fenster „Bewegungen“ (ersetzt das Öffnen in der Windows-Bildanzeige), auf dem Monitor dieses Fensters.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 – Bewegung sehen (Priority: P1)
@@ -74,6 +80,17 @@ in die Einzelansicht dieser Kamera.
 3. **Given** Ereignisse sind älter als 7 Tage oder der Ordner überschreitet 500 MB, **Then** löscht die App die ältesten Ereignisse samt Bildern (beim Start und stündlich).
 4. **Given** „Alle löschen“ mit Bestätigung, **Then** sind Liste und Bilder leer.
 
+### User Story 5 – Bewegung im Vollbild ansehen (Priority: P2)
+
+**Acceptance Scenarios**:
+
+1. **Given** ein Ereignis im Fenster „Bewegungen“, **When** der Nutzer doppelklickt oder Enter drückt, **Then** öffnet sich eine Vollbild-Ansicht auf dem Monitor dieses Fensters und spielt den Clip des Ereignisses ab (ohne Ton, in Schleife).
+2. **Given** die Vollbild-Ansicht, **When** der Nutzer ← oder → drückt, **Then** wechselt sie zum vorherigen bzw. nächsten Ereignis in der Reihenfolge und mit dem Kamerafilter der Liste. Esc schließt die Ansicht, Leertaste pausiert.
+3. **Given** der Rahmen ist eingeschaltet (Standard, Taste B), **Then** umrahmt ein rotes Rechteck den erkannten Bereich, passend zur Abspielposition (±0,5 s).
+4. **Given** Entf und Bestätigung, **Then** wird das Ereignis samt Clip und Bildern gelöscht und die Ansicht zeigt das nächste Ereignis bzw. schließt sich, wenn keins übrig ist.
+5. **Given** S, **Then** fragt ein Speichern-Dialog nach Ordner und Name und legt Clip (MP4) und Standbild (JPEG) dort ab.
+6. **Given** ein Ereignis ohne Clip (älter als diese Funktion oder Aufzeichnung fehlgeschlagen), **Then** zeigt die Ansicht das Standbild.
+
 ### Edge Cases
 
 - Lichtwechsel (Wolke, Tag/Nacht, IR-Umschaltung, Belichtungsregelung): Ändert sich mehr als 60 % des Bildes gleichzeitig, ist das keine Bewegung. Das Hintergrundmodell wird neu aufgebaut.
@@ -98,6 +115,8 @@ in die Einzelansicht dieser Kamera.
 - **FR-209**: Das Fenster „Bewegungen…“ MUSS die Ereignisse laut US4 anzeigen. Ereignisse älter als 7 Tage bzw. über 500 MB werden automatisch gelöscht; beide Werte stehen in den Einstellungen.
 - **FR-210**: Bilder von Bewegungsereignissen MÜSSEN das Rohbild ohne Effekte zeigen (Constitution I).
 - **FR-211**: Fehler in der Erkennung einer Kamera dürfen weder die App noch andere Kameras beeinträchtigen (Constitution III).
+- **FR-212**: Zu jedem Ereignis MUSS ein Videoclip gespeichert werden: ab etwa 5 s vor Beginn der Bewegung bis zum Ende des Ereignisses (5 s nach der letzten Bewegung), höchstens 60 s, als MP4 ohne Ton, ohne Neukodierung aus den bereits geladenen Segmenten. Dazu kommt die Spur des erkannten Bereichs (Zeit → Rechteck). Clips zählen zur Aufbewahrungsgrenze (7 Tage, 500 MB).
+- **FR-213**: Das Fenster „Bewegungen“ MUSS eine Vollbild-Ansicht laut US5 haben; Ereignisse mit Clip sind in der Liste erkennbar (Symbol und Clip-Länge).
 
 ### Key Entities
 
