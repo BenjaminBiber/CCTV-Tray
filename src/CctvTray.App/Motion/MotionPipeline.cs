@@ -18,7 +18,7 @@ public sealed class MotionPipeline : IAsyncDisposable
     /// <summary>Ab dieser Laufzeit gilt ein Lauf als stabil und der Backoff beginnt von vorn.</summary>
     public static readonly TimeSpan StableRun = TimeSpan.FromSeconds(60);
 
-    private readonly MotionTarget _target;
+    private volatile MotionTarget _target;
     private readonly string _ffmpegPath;
     private readonly StreamProxy _proxy;
     private readonly JobObject _job;
@@ -91,6 +91,19 @@ public sealed class MotionPipeline : IAsyncDisposable
     {
         LogStarting(_logger, _target.Name, _detector.Profile.PixelThreshold, _detector.Profile.MinAreaFraction, _target.IgnoreZones.Count);
         _run = Task.Run(() => RunAsync(_cts.Token));
+    }
+
+    /// <summary>
+    /// Übernimmt Empfindlichkeit und Ignorier-Zonen ohne Neustart: Der Detektor bekommt die neue Maske, Dekoder und
+    /// Hintergrundmodell laufen weiter (Zonen-Editor, specs/003 US3).
+    /// </summary>
+    /// <param name="target">Neues Ziel derselben Kamera mit derselben Adresse.</param>
+    public void Reconfigure(MotionTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        _detector.Configure(target.Sensitivity, new ZoneMask(target.IgnoreZones));
+        _target = target;
+        LogReconfigured(_logger, target.Name, _detector.Profile.PixelThreshold, _detector.Profile.MinAreaFraction, target.IgnoreZones.Count);
     }
 
     /// <summary>Stoppt die Pipeline samt Dekoder und schließt ein offenes Ereignis.</summary>
@@ -372,6 +385,9 @@ public sealed class MotionPipeline : IAsyncDisposable
     }
 
     // Kein [LoggerMessage]: Der Generator läuft im WPF-Hilfsprojekt (*_wpftmp.csproj) ab SDK 10.0.4xx doppelt (CS0757/CS0102).
+    private static void LogReconfigured(ILogger logger, string camera, double threshold, double area, int zones) =>
+        logger.LogInformation("Bewegung {Camera}: Erkennung neu eingestellt ohne Neustart (Δ ≥ {Threshold:0.#}, Fläche ≥ {Area:P1}, {Zones} Zonen)", camera, threshold, area, zones);
+
     private static void LogStarting(ILogger logger, string camera, double threshold, double area, int zones) =>
         logger.LogInformation("Bewegung {Camera}: Pipeline startet (Δ ≥ {Threshold:0.#}, Fläche ≥ {Area:P1}, {Zones} Zonen)", camera, threshold, area, zones);
 

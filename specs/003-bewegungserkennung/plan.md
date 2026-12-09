@@ -61,6 +61,8 @@ geladen. Das gilt nur, wenn die WebView dieselbe Variante spielt; sonst lädt si
   - 3×3-Box-Blur, dann Differenz gegen ein laufendes Hintergrundmodell (exponentieller Mittelwert, α = 0,05; in Bewegungsphasen langsamer, α = 0,01).
   - Pixel-Schwelle und Mindestfläche aus der Empfindlichkeit 1–10 (linear zwischen Niedrig: Δ ≥ 40 / ≥ 3 % und Hoch: Δ ≥ 12 / ≥ 0,2 %; Standard 5 ≈ Δ 25 / 0,8 %).
   - Die Maske aus den Ignorier-Zonen wird auf das 160×90-Raster gerundet.
+  - Geänderte Empfindlichkeit oder Zonen übernimmt der laufende Detektor ohne Neustart (`Configure`); das
+    Hintergrundmodell bleibt. Nur eine neue Adresse startet die Pipeline neu.
   - Ab > 60 % geänderter Fläche gilt das Bild als Lichtwechsel: Modell neu aufbauen, 3 s Sperre.
   - `MotionStarted` nach 2 Frames über der Schwelle, `MotionEnded` nach 5 s darunter.
   - Ausgabe pro Frame: `Active`, `Fraction`, `BoundingBox` (relativ).

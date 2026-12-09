@@ -1,0 +1,52 @@
+<Window x:Class="CctvTray.App.Dialogs.ZoneEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding Title}"
+        AutomationProperties.AutomationId="ZoneEditorWindow"
+        Style="{StaticResource Retro.Window}"
+        SizeToContent="WidthAndHeight"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </Window.Resources>
+    <StackPanel Margin="20">
+        <TextBlock Style="{StaticResource Retro.Heading}" Text="IGNORIER-ZONEN" />
+        <TextBlock Foreground="{StaticResource Retro.Muted}" TextWrapping="Wrap" MaxWidth="640" Margin="0,0,0,8"
+                   Text="In diesen Bereichen wird keine Bewegung gemeldet (z. B. Uhrzeit-Einblendung, Baumkronen, Straße)." />
+        <Border BorderBrush="{StaticResource Retro.Border}" BorderThickness="1" Background="Black">
+            <Grid x:Name="Stage" Width="640" Height="360">
+                <Image x:Name="Still" Source="{Binding Image}" Stretch="Fill" AutomationProperties.AutomationId="ZoneImage" />
+                <Canvas x:Name="Surface" Background="Transparent" Focusable="True" ClipToBounds="True"
+                        AutomationProperties.AutomationId="ZoneCanvas" AutomationProperties.Name="Zonenfläche"
+                        MouseLeftButtonDown="OnMouseDown" MouseMove="OnMouseMove" MouseLeftButtonUp="OnMouseUp"
+                        MouseRightButtonDown="OnRightMouseDown" LostMouseCapture="OnLostCapture">
+                    <Canvas.ContextMenu>
+                        <ContextMenu x:Name="ZoneMenu">
+                            <MenuItem Header="Zone löschen" InputGestureText="Entf" Click="OnDeleteZone"
+                                      AutomationProperties.AutomationId="DeleteZoneMenu" />
+                        </ContextMenu>
+                    </Canvas.ContextMenu>
+                </Canvas>
+                <TextBlock Text="LOADING…" FontFamily="{StaticResource Retro.HeadingFont}" FontSize="32"
+                           Foreground="{StaticResource Retro.Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}"
+                           AutomationProperties.AutomationId="ZoneLoading" IsHitTestVisible="False" />
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{Binding Error}" Foreground="#FFFF6666" TextWrapping="Wrap" MaxWidth="520"
+                               TextAlignment="Center" AutomationProperties.AutomationId="ZoneError" />
+                    <Button Content="Erneut versuchen" HorizontalAlignment="Center" Margin="0,10,0,0" Click="OnRetry"
+                            AutomationProperties.AutomationId="RetryButton" />
+                </StackPanel>
+            </Grid>
+        </Border>
+        <TextBlock Text="{Binding Status}" Foreground="{StaticResource Retro.Accent}" Margin="0,6,0,0"
+                   AutomationProperties.AutomationId="ZoneStatus" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Übernehmen" IsDefault="True" Click="OnApply" Margin="0,0,8,0"
+                    AutomationProperties.AutomationId="ApplyButton" />
+            <Button Content="Abbrechen" IsCancel="True" AutomationProperties.AutomationId="CancelButton" />
+        </StackPanel>
+    </StackPanel>
+</Window>

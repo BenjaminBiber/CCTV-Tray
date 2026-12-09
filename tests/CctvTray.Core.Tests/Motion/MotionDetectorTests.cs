@@ -65,6 +65,30 @@ public class MotionDetectorTests
     }
 
     [Fact]
+    public void Configure_AppliesZoneWithoutReset()
+    {
+        var factory = new FrameFactory();
+        var detector = new MotionDetector(5);
+        var results = new List<MotionFrameResult>();
+        for (var i = 0; i < 60; i++)
+        {
+            if (i == 20)
+            {
+                detector.Configure(7, new ZoneMask([new IgnoreZone { X = 0, Y = 0, Width = 0.3, Height = 0.3 }]));
+            }
+
+            var frame = i < WarmUpFrames ? factory.Frame() : factory.Frame(rect: (2 + (i % 8 * 3), 4, 16, 9));
+            results.Add(detector.Process(frame, FrameFactory.At(i)));
+        }
+
+        Assert.Equal(1, Count(results.Take(20).ToList(), MotionTransition.MotionStarted));
+        Assert.Equal(SensitivityProfile.For(7), detector.Profile);
+        Assert.False(results[20].WarmingUp);
+        Assert.Equal(0, Count(results.Skip(20).ToList(), MotionTransition.MotionStarted));
+        Assert.Equal(1, Count(results.Skip(20).ToList(), MotionTransition.MotionEnded));
+    }
+
+    [Fact]
     public void BrightnessJump_ResetsModelWithoutReport()
     {
         var factory = new FrameFactory();
