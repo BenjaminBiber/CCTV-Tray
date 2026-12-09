@@ -67,6 +67,24 @@ public static class MotionFfmpegArguments
         return args;
     }
 
+    /// <summary>
+    /// Remux eines Clips ohne Neukodierung: Segmente (bei fMP4 mit vorangestelltem Init-Segment) von stdin → MP4 ohne
+    /// Ton mit <c>moov</c> am Anfang (<c>-c copy -an -movflags +faststart</c>), damit auch der Windows Media Player
+    /// sie abspielt. Das Format ist fest <c>mp4</c>, damit die Zieldatei eine Zwischenendung tragen darf.
+    /// </summary>
+    /// <param name="clipPath">Zieldatei.</param>
+    /// <param name="fragmentedMp4"><c>true</c>, wenn stdin Init-Segment und MP4-Fragmente enthält, sonst MPEG-TS.</param>
+    /// <returns>Argumentliste ohne Programmnamen.</returns>
+    public static IReadOnlyList<string> Remux(string clipPath, bool fragmentedMp4 = false)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(clipPath);
+        return
+        [
+            "-hide_banner", "-loglevel", "error", "-nostats", "-f", Format(fragmentedMp4), "-i", "pipe:0",
+            "-map", "0:v:0", "-c", "copy", "-an", "-movflags", "+faststart", "-f", "mp4", "-y", clipPath,
+        ];
+    }
+
     private static string Format(bool fragmentedMp4) => fragmentedMp4 ? "mp4" : "mpegts";
 
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);

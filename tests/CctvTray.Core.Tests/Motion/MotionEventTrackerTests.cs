@@ -25,6 +25,18 @@ public class MotionEventTrackerTests
     }
 
     [Fact]
+    public void ClipFilesOf_SitNextToImage()
+    {
+        var tracker = new MotionEventTracker(Camera, TimeZoneInfo.Utc);
+        var started = tracker.Start("Hof/Tor", T0, 0.04);
+
+        var (clip, track) = tracker.ClipFilesOf(started);
+
+        Assert.Equal(Path.Combine("2026-12-08", "Hof_Tor_113005.mp4"), clip);
+        Assert.Equal(Path.Combine("2026-12-08", "Hof_Tor_113005.track.json"), track);
+    }
+
+    [Fact]
     public void Observe_KeepsPeak_EndClosesWithSameId()
     {
         var tracker = new MotionEventTracker(Camera, TimeZoneInfo.Utc);

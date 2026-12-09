@@ -8,7 +8,8 @@ namespace CctvTray.Core.Motion;
 /// <summary>
 /// Ereignisspeicher der Bewegungserkennung (specs/003 plan.md › MotionEventStore): Index <c>events.jsonl</c> mit einer
 /// Zeile beim Beginn und einer zweiten mit gleicher <c>id</c> beim Ende; beim Laden gewinnt die letzte Zeile je <c>id</c>.
-/// Bilder liegen unter <c>yyyy-MM-dd\&lt;Kamera&gt;_&lt;HHmmss&gt;.jpg</c> bzw. <c>_thumb.jpg</c>. Threadsicher.
+/// Bilder liegen unter <c>yyyy-MM-dd\&lt;Kamera&gt;_&lt;HHmmss&gt;.jpg</c> bzw. <c>_thumb.jpg</c>, Clip und Spur daneben als
+/// <c>.mp4</c> bzw. <c>.track.json</c>; eine weitere Zeile trägt sie nach, wenn der Clip erst nach dem Ende fertig ist. Threadsicher.
 /// </summary>
 public sealed class MotionEventStore
 {
@@ -58,9 +59,24 @@ public sealed class MotionEventStore
     /// <param name="thumbnail"><c>true</c> für das Vorschaubild.</param>
     /// <returns>Pfad relativ zu <see cref="Folder"/>.</returns>
     public static string ImageFileName(string cameraName, DateTime startLocal, bool thumbnail) =>
+        BaseName(cameraName, startLocal) + (thumbnail ? "_thumb.jpg" : ".jpg");
+
+    /// <summary>Relativer Pfad des Videoclips (<c>yyyy-MM-dd\&lt;Kamera&gt;_&lt;HHmmss&gt;.mp4</c>).</summary>
+    /// <param name="cameraName">Name der Kamera.</param>
+    /// <param name="startLocal">Beginn in Ortszeit.</param>
+    /// <returns>Pfad relativ zu <see cref="Folder"/>.</returns>
+    public static string ClipFileName(string cameraName, DateTime startLocal) => BaseName(cameraName, startLocal) + ".mp4";
+
+    /// <summary>Relativer Pfad der Spur zum Clip (<c>yyyy-MM-dd\&lt;Kamera&gt;_&lt;HHmmss&gt;.track.json</c>).</summary>
+    /// <param name="cameraName">Name der Kamera.</param>
+    /// <param name="startLocal">Beginn in Ortszeit.</param>
+    /// <returns>Pfad relativ zu <see cref="Folder"/>.</returns>
+    public static string TrackFileName(string cameraName, DateTime startLocal) => BaseName(cameraName, startLocal) + ".track.json";
+
+    private static string BaseName(string cameraName, DateTime startLocal) =>
         Path.Combine(
             startLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            $"{SnapshotFileName.Sanitize(cameraName)}_{startLocal.ToString("HHmmss", CultureInfo.InvariantCulture)}{(thumbnail ? "_thumb" : "")}.jpg");
+            $"{SnapshotFileName.Sanitize(cameraName)}_{startLocal.ToString("HHmmss", CultureInfo.InvariantCulture)}");
 
     /// <summary>Absoluter Pfad zu einem relativen Bildpfad.</summary>
     /// <param name="relative">Pfad relativ zu <see cref="Folder"/>.</param>
@@ -88,6 +104,13 @@ public sealed class MotionEventStore
 
         return AppendAsync(motionEvent, cancellationToken);
     }
+
+    /// <summary>Trägt einen nachträglich fertigen Clip als weitere Zeile mit gleicher <c>id</c> ein.</summary>
+    /// <param name="motionEvent">Ereignis mit <see cref="MotionEvent.ClipFile"/>.</param>
+    /// <param name="cancellationToken">Abbruch.</param>
+    /// <returns>Abschluss.</returns>
+    public Task AppendUpdateAsync(MotionEvent motionEvent, CancellationToken cancellationToken = default) =>
+        AppendAsync(motionEvent, cancellationToken);
 
     /// <summary>
     /// Lädt alle Ereignisse, neueste zuerst. Ist der Index nicht lesbar, wird er als <c>.bak</c> beiseitegelegt
@@ -132,7 +155,7 @@ public sealed class MotionEventStore
         }
     }
 
-    /// <summary>Löscht alle Ereignisse samt Bildern („Alle löschen“).</summary>
+    /// <summary>Löscht alle Ereignisse samt Bildern, Clips und Spuren („Alle löschen“).</summary>
     /// <param name="cancellationToken">Abbruch.</param>
     /// <returns>Abschluss.</returns>
     public async Task DeleteAllAsync(CancellationToken cancellationToken = default)
@@ -140,44 +163,36 @@ public sealed class MotionEventStore
         var events = await LoadAsync(cancellationToken).ConfigureAwait(false);
         foreach (var motionEvent in events)
         {
-            DeleteImages(motionEvent);
+            DeleteFiles(motionEvent);
         }
 
         await RewriteAsync([], cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Löscht Bild und Vorschaubild eines Ereignisses (fehlende Dateien werden übergangen).</summary>
+    /// <summary>Löscht Bild, Vorschaubild, Clip und Spur eines Ereignisses (fehlende Dateien werden übergangen).</summary>
     /// <param name="motionEvent">Ereignis.</param>
-    public void DeleteImages(MotionEvent motionEvent)
+    public void DeleteFiles(MotionEvent motionEvent)
     {
         ArgumentNullException.ThrowIfNull(motionEvent);
-        foreach (var file in ImagesOf(motionEvent))
+        foreach (var file in FilesOf(motionEvent))
         {
             _fileSystem.Delete(GetFullPath(file));
         }
     }
 
-    /// <summary>Summe der Bildgrößen eines Ereignisses in Bytes.</summary>
+    /// <summary>Summe der Dateigrößen eines Ereignisses (Bilder, Clip, Spur) in Bytes.</summary>
     /// <param name="motionEvent">Ereignis.</param>
     /// <returns>Größe.</returns>
-    public long GetImageSize(MotionEvent motionEvent)
+    public long GetFilesSize(MotionEvent motionEvent)
     {
         ArgumentNullException.ThrowIfNull(motionEvent);
-        return ImagesOf(motionEvent).Sum(file => _fileSystem.GetFileSize(GetFullPath(file)));
+        return FilesOf(motionEvent).Sum(file => _fileSystem.GetFileSize(GetFullPath(file)));
     }
 
-    private static IEnumerable<string> ImagesOf(MotionEvent motionEvent)
-    {
-        if (!string.IsNullOrEmpty(motionEvent.ImageFile))
-        {
-            yield return motionEvent.ImageFile;
-        }
-
-        if (!string.IsNullOrEmpty(motionEvent.ThumbFile))
-        {
-            yield return motionEvent.ThumbFile;
-        }
-    }
+    private static IEnumerable<string> FilesOf(MotionEvent motionEvent) =>
+        new[] { motionEvent.ImageFile, motionEvent.ThumbFile, motionEvent.ClipFile, motionEvent.TrackFile }
+            .Where(file => !string.IsNullOrEmpty(file))
+            .Select(file => file!);
 
     private async Task<IReadOnlyList<MotionEvent>> LoadCoreAsync(CancellationToken cancellationToken)
     {
