@@ -10,7 +10,7 @@ public class MotionFfmpegArgumentsTests
         var args = MotionFfmpegArguments.Decoder();
 
         Assert.Equal(
-            ["-hide_banner", "-loglevel", "error", "-nostats", "-hwaccel", "auto", "-thread_type", "slice",
+            ["-hide_banner", "-loglevel", "error", "-nostats", "-thread_type", "slice",
              "-probesize", "100000", "-analyzeduration", "500000", "-f", "mpegts", "-i", "pipe:0", "-an",
              "-vf", "fps=2,scale=160:90:flags=area,format=gray", "-f", "rawvideo", "pipe:1"],
             args);

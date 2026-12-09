@@ -88,7 +88,7 @@ in die Einzelansicht dieser Kamera.
 ### Functional Requirements
 
 - **FR-201**: Jede Kamera MUSS die Einstellung „Bewegung erkennen“ haben (Standard aus), dazu die Empfindlichkeit 1–10 (Standard 5) und bis zu 8 Ignorier-Zonen (Rechtecke in relativen Koordinaten).
-- **FR-202**: Für Kameras mit eingeschalteter Erkennung MUSS die App den Stream auch bei geschlossenem Monitor lesen und analysieren: niedrigste angebotene Variante, Analyse mit höchstens 2 Bildern pro Sekunde in geringer Auflösung, Hardware-Dekodierung, wenn verfügbar.
+- **FR-202**: Für Kameras mit eingeschalteter Erkennung MUSS die App den Stream auch bei geschlossenem Monitor lesen und analysieren: niedrigste angebotene Variante, Analyse mit höchstens 2 Bildern pro Sekunde in geringer Auflösung, Dekodierung per Prozessor (Hardware-Dekodierung belegte mehr als das Doppelte des Speicherziels aus SC-203).
 - **FR-203**: Die Erkennung MUSS Lichtwechsel, Bildrauschen und Ignorier-Zonen berücksichtigen (siehe Edge Cases) und Bewegung erst melden, wenn sie in mindestens 2 aufeinanderfolgenden Analysebildern auftritt.
 - **FR-204**: Bei Bewegung MUSS die Kachel einen roten Rahmen und ein blinkendes OSD-`MOTION` zeigen, bis 5 s nach Ende der Bewegung.
 - **FR-205**: Ist der Monitor offen und hat der Nutzer 60 s nichts bedient, MUSS die Ansicht auf die Kamera mit Bewegung umschalten. Nach 30 s Ruhe kehrt sie in den vorherigen Zustand zurück; Wechselregeln laut US1.
@@ -109,7 +109,7 @@ in die Einzelansicht dieser Kamera.
 
 - **SC-201**: Mit den synthetischen Prüfclips meldet die Erkennung bei Standard-Empfindlichkeit 100 % der Clips mit bewegtem Objekt (≥ 1 % Bildfläche) und 0 Ereignisse bei ruhigem Bild mit Rauschen, bei einer Helligkeitsrampe und bei Bewegung nur in einer Ignorier-Zone.
 - **SC-202**: Vom Eintreffen eines Segments mit Bewegung bis zur Markierung der Kachel vergehen ≤ 3 s.
-- **SC-203**: Eine überwachte 1080p/15-fps-Kamera im Hintergrund verursacht im Mittel ≤ 5 % CPU (Mittelklasse-Rechner, Hardware-Dekodierung) und ≤ 80 MB zusätzlichen Arbeitsspeicher.
+- **SC-203**: Eine überwachte 1080p/15-fps-Kamera im Hintergrund verursacht im Mittel ≤ 5 % CPU (Mittelklasse-Rechner, Software-Dekodierung) und ≤ 80 MB zusätzlichen Arbeitsspeicher.
 - **SC-204**: Das automatische Öffnen ändert nie das aktive Vordergrundfenster.
 - **SC-205**: Der Ereignisordner überschreitet nach der Aufräumrunde nie 500 MB bzw. 7 Tage.
 

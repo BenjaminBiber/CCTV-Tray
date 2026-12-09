@@ -24,6 +24,7 @@ public static class MotionFfmpegArguments
     /// Langlaufender Dekoder: MPEG-TS bzw. fragmentiertes MP4 von stdin → 160×90 Grau mit 2 fps als Rohdaten auf stdout
     /// (je Frame <see cref="MotionDetector.FrameSize"/> Bytes). <c>-thread_type slice</c> statt Frame-Threading und
     /// kurzes Proben, weil ffmpeg sonst je ein Segment zurückhält (Verzögerung ≤ 3 s, specs/003 plan.md › Dekodierung).
+    /// Dekodiert wird per Prozessor ohne <c>-hwaccel</c>: Hardware-Dekodierung belegte ~190 MB je Kamera (SC-203: ≤ 80 MB).
     /// </summary>
     /// <param name="fragmentedMp4">
     /// <c>true</c> für fragmentiertes MP4 (Init-Segment, dann Fragmente nach stdin), sonst MPEG-TS.
@@ -31,7 +32,7 @@ public static class MotionFfmpegArguments
     /// <returns>Argumentliste ohne Programmnamen.</returns>
     public static IReadOnlyList<string> Decoder(bool fragmentedMp4 = false) =>
     [
-        "-hide_banner", "-loglevel", "error", "-nostats", "-hwaccel", "auto", "-thread_type", "slice",
+        "-hide_banner", "-loglevel", "error", "-nostats", "-thread_type", "slice",
         "-probesize", "100000", "-analyzeduration", "500000",
         "-f", Format(fragmentedMp4), "-i", "pipe:0", "-an",
         "-vf", $"fps={Number(FramesPerSecond)},scale={Number(MotionDetector.FrameWidth)}:{Number(MotionDetector.FrameHeight)}:flags=area,format=gray",
