@@ -13,6 +13,9 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
   verlangt nur noch 0,1 % Bildfläche (bei 1080p etwa 45 × 45 px, bisher 0,2 %); Stufe 5 und darunter unverändert.
   Gezählt wird die größte zusammenhängende geänderte Fläche, damit verstreutes Rauschen (Regen, Schnee,
   Kompressionsartefakte) keine Meldung auslöst.
+- **Schneefilter**: Bewegungserkennung meldet bei dichtem Schnee oder Regen tags und nachts keine Flocken mehr.
+  Kleine Flecken zählen nur, wenn sie über mehrere Bilder an derselben Stelle überlappen (Stufe 10: 3 Bilder);
+  bei erkanntem Niederschlag gilt vorübergehend eine Mindestfläche von 0,5 %.
 
 ## [0.3.1] - 2026-12-09
 

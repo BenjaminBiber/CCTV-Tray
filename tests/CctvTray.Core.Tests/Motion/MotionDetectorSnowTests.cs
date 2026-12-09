@@ -51,21 +51,52 @@ public class MotionDetectorSnowTests
     }
 
     [Theory]
-    [InlineData(1, false)]
-    [InlineData(2, false)]
-    [InlineData(3, false)]
-    [InlineData(1, true)]
-    [InlineData(2, true)]
-    [InlineData(3, true)]
-    public void SlowTinyObject_DetectedAtHighSensitivity(int seed, bool withSnow)
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void SlowTinyObject_DetectedAtHighSensitivity(int seed)
     {
         // 14×7 = 98 px ≈ 0,17 %, 2 px je Bild
         var snow = new SnowFactory(seed);
 
         var starts = Starts(new MotionDetector(10), i => snow.Next(
-            i < ObjectFrom ? null : (40 + (2 * (i - ObjectFrom)), 120, 14, 7), snow: withSnow));
+            i < ObjectFrom ? null : (40 + (2 * (i - ObjectFrom)), 120, 14, 7), snow: false));
 
         Assert.True(starts >= 1);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void SlowSmallObject_DetectedAtHighSensitivityInSnow(int seed)
+    {
+        // 26×14 = 364 px ≈ 0,63 %, 2 px je Bild – über der Mindestfläche bei Niederschlag (0,5 %, CCTV-F0006 O2)
+        var snow = new SnowFactory(seed);
+
+        var starts = Starts(new MotionDetector(10), i => snow.Next(
+            i < ObjectFrom ? null : (40 + (2 * (i - ObjectFrom)), 120, 26, 14)));
+
+        Assert.True(starts >= 1);
+    }
+
+    [Fact]
+    public void Precipitation_RaisesMinAreaOnlyWhileSnowing()
+    {
+        // Schnee bis Bild 40, danach ein 0,17-%-Objekt ohne Schnee: nach Ablauf der Haltezeit wieder erkannt.
+        var snow = new SnowFactory(1);
+        var detector = new MotionDetector(10);
+        var startedAt = -1;
+        for (var i = 0; i < Frames && startedAt < 0; i++)
+        {
+            var frame = snow.Next(i < 40 ? null : (40 + (2 * (i - 40)), 120, 14, 7), snow: i < 40);
+            if (detector.Process(frame, FrameFactory.At(i)).Transition == MotionTransition.MotionStarted)
+            {
+                startedAt = i;
+            }
+        }
+
+        Assert.True(startedAt >= 40, $"Start bei Bild {startedAt}");
     }
 
     [Theory]

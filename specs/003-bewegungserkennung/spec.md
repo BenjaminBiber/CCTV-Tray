@@ -95,6 +95,9 @@ in die Einzelansicht dieser Kamera.
 
 - Lichtwechsel (Wolke, Tag/Nacht, IR-Umschaltung, Belichtungsregelung): Ändert sich mehr als 60 % des Bildes gleichzeitig, ist das keine Bewegung. Das Hintergrundmodell wird neu aufgebaut.
 - Rauschen bei Nacht und Wind in Gras/Bäumen: Glättung und Mindestfläche je Empfindlichkeit; Zonen für feste Störquellen.
+- Dichter Schnee oder Regen: Flocken zählen nur, wenn derselbe Fleck über mehrere Bilder überlappt; erkennt die
+  Analyse viele kleine Flecken gleichzeitig (Niederschlag), gilt vorübergehend eine Mindestfläche von 0,5 %, sehr
+  kleine Objekte werden dann übersehen.
 - Kamera offline: Erkennung pausiert, Wiederanlauf mit Backoff wie bei der Wiedergabe. Ein Ausfall erzeugt kein Bewegungsereignis.
 - Neustart des Streams oder Sprung im Bild (Segment fehlt): Hintergrundmodell neu aufbauen, 3 s ohne Meldung.
 - Mehrere Kameras gleichzeitig: Alle werden markiert; umgeschaltet wird zur zuletzt begonnenen Bewegung, mit mindestens 5 s Verweildauer.

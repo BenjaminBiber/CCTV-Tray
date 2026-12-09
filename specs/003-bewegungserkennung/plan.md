@@ -63,6 +63,12 @@ geladen. Das gilt nur, wenn die WebView dieselbe Variante spielt; sonst lädt si
   - Lichtwechsel (> 60 % geändert) wird gegen die Gesamtfläche geprüft; die Mindestfläche gilt für die größte
     8-zusammenhängende Region geänderter Pixel (iterativer Flood-Fill mit wiederverwendeten Puffern), deren
     Bounding Box die Ereignis-Region ist. Verstreutes Rauschen summiert sich so nicht zu einer Meldung.
+  - Schneefilter (CCTV-0048): ausgewertet werden alle Regionen ab Mindestfläche (bis 32, nach Größe). Eine Region
+    unter 3 % zählt nur, wenn mindestens 20 % ihrer Pixel zu einer passenden Region des Vorbilds gehörten (um 25 %
+    vergrößerte Boxen schneiden sich, Flächenverhältnis 1:3–3:1; CCTV-F0004 O1); bei Empfindlichkeit 10 muss diese
+    Spur über 3 Bilder reichen (CCTV-F0005 O1). Ab 8 Regionen in einem Bild gilt Niederschlag: 10 s lang gilt eine
+    Mindestfläche von wenigstens 0,5 % (CCTV-F0006 O2) – kleinste Objekte werden dann im Schnee übersehen.
+    Aufwärm-Hintergrund = Median der letzten bis zu 5 Bilder, danach Hintergrund-Schritt höchstens 1 Grauwert je Bild.
   - Die Maske aus den Ignorier-Zonen wird auf das 320×180-Raster gerundet.
   - Geänderte Empfindlichkeit oder Zonen übernimmt der laufende Detektor ohne Neustart (`Configure`); das
     Hintergrundmodell bleibt. Nur eine neue Adresse startet die Pipeline neu.
