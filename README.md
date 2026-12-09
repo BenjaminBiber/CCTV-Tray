@@ -147,7 +147,20 @@ Tray-Menü → **Kameras verwalten…** → Kamera bearbeiten → Abschnitt **Be
 **Empfindlichkeit und Zonen**
 
 - **Empfindlichkeit** 1 (Niedrig) bis 10 (Hoch), Standard 5. Niedriger wählen, wenn Gras, Regen oder Rauschen bei
-  Nacht Meldungen auslösen.
+  Nacht Meldungen auslösen. Gemeldet wird erst, wenn eine **zusammenhängende** Fläche die Mindestgröße erreicht;
+  verstreute Einzelpixel (Regen, Schnee, Kompressionsartefakte) zählen nicht zusammen. Ungefähre Mindestgröße
+  eines bewegten Objekts:
+
+  | Empfindlichkeit | Mindestfläche | bei 1080p etwa |
+  |---|---|---|
+  | 1 | 3 % | 250 × 250 px |
+  | 5 (Standard) | 0,8 % | 130 × 130 px |
+  | 8 | 0,38 % | 90 × 90 px |
+  | 10 | 0,1 % | 45 × 45 px |
+
+- **Tipp für entfernte Objekte** (z. B. Tiere im Hintergrund einer Weide): Empfindlichkeit 9–10 wählen und alles,
+  was sich ständig bewegt – flatternde Planen, Äste, Wasser, die eingeblendete Uhrzeit –, mit Zonen ausblenden.
+  Regentropfen auf der Linse können auf Stufe 10 trotzdem Meldungen auslösen.
 - **Zonen bearbeiten…** zeigt ein aktuelles Standbild der Kamera. Darin bis zu 8 Rechtecke aufziehen, in denen keine
   Bewegung gemeldet wird – etwa die eingeblendete Uhrzeit, Baumkronen oder eine Straße. Ecken ziehen ändert die
   Größe, `Entf` löscht die gewählte Zone.
@@ -182,7 +195,7 @@ Start und stündlich (beides in den Einstellungen änderbar).
 **Ressourcen**
 
 Jede überwachte Kamera lädt dauerhaft die kleinste angebotene Stream-Variante und dekodiert sie per Prozessor mit
-höchstens 2 Analysebildern pro Sekunde. Gemessen: etwa 0,2 % CPU und rund 75 MB Arbeitsspeicher je 1080p-Kamera
+höchstens 2 Analysebildern pro Sekunde. Gemessen (Analyse in 320×180): etwa 0,3 % CPU und rund 75 MB Arbeitsspeicher je 1080p-Kamera
 (i7-14700). Die Netzlast entspricht dem Stream selbst, auch bei geschlossenem Monitor. Ab 5 überwachten Kameras
 weist der Kameradialog auf die höhere Last hin.
 

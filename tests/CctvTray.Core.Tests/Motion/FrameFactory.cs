@@ -2,7 +2,7 @@ using CctvTray.Core.Motion;
 
 namespace CctvTray.Core.Tests.Motion;
 
-/// <summary>Erzeugt synthetische Grau-Frames 160×90 mit zeitlichem Rauschen (fester Seed).</summary>
+/// <summary>Erzeugt synthetische Grau-Frames in Analysegröße (MotionDetector.FrameWidth × FrameHeight) mit zeitlichem Rauschen (fester Seed).</summary>
 internal sealed class FrameFactory(int seed = 42, double sigma = 12)
 {
     private readonly Random _random = new(seed);

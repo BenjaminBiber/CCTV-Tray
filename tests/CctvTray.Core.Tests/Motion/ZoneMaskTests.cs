@@ -5,6 +5,9 @@ namespace CctvTray.Core.Tests.Motion;
 
 public class ZoneMaskTests
 {
+    private const int W = MotionDetector.FrameWidth;
+    private const int H = MotionDetector.FrameHeight;
+
     private static IgnoreZone Zone(double x, double y, double w, double h) => new() { X = x, Y = y, Width = w, Height = h };
 
     [Fact]
@@ -34,7 +37,7 @@ public class ZoneMaskTests
     public void EdgesAreRoundedToGrid()
     {
         // x = 0,6 px → 1, Ende 10,6 px → 11; y = 1,4 px → 1, Ende 3,6 px → 4
-        var mask = new ZoneMask([Zone(0.6 / 160, (1 + 0.4) / 90, 10.0 / 160, 2.2 / 90)]);
+        var mask = new ZoneMask([Zone(0.6 / W, (1 + 0.4) / H, 10.0 / W, 2.2 / H)]);
 
         Assert.False(mask.IsIgnored(0, 2));
         Assert.True(mask.IsIgnored(1, 1));
@@ -48,7 +51,7 @@ public class ZoneMaskTests
     [Fact]
     public void OverlappingZones_CountOnce()
     {
-        var mask = new ZoneMask([Zone(0, 0, 10.0 / 160, 10.0 / 90), Zone(5.0 / 160, 5.0 / 90, 10.0 / 160, 10.0 / 90)]);
+        var mask = new ZoneMask([Zone(0, 0, 10.0 / W, 10.0 / H), Zone(5.0 / W, 5.0 / H, 10.0 / W, 10.0 / H)]);
 
         Assert.Equal(100 + 100 - 25, mask.IgnoredCount);
     }
@@ -58,8 +61,8 @@ public class ZoneMaskTests
     {
         var mask = new ZoneMask([Zone(-0.5, 0.5, 2, 1)]);
 
-        Assert.Equal(160 * 45, mask.IgnoredCount);
-        Assert.False(mask.IsIgnored(0, 44));
-        Assert.True(mask.IsIgnored(0, 45));
+        Assert.Equal(W * (H / 2), mask.IgnoredCount);
+        Assert.False(mask.IsIgnored(0, (H / 2) - 1));
+        Assert.True(mask.IsIgnored(0, H / 2));
     }
 }

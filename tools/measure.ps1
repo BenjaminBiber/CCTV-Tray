@@ -12,7 +12,8 @@
 #   [-MotionStreams url1,url2] [-MotionSeconds 60]: startet die App mit geschlossenem Flyout, misst 20 s ohne Erkennung
 #   (Grundlinie), schaltet sie per „Konfiguration neu laden“ für alle Kameras ein und misst nach 15 s Anlauf über
 #   MotionSeconds CPU (ffmpeg-Dekoder + Mehrverbrauch CCTVTray) und zusätzlichen privaten Arbeitsspeicher je Kamera.
-#   Ergebnis in artifacts/measure-motion.md, Ziele ≤ 5 % CPU und ≤ 80 MB je Kamera.
+#   Ergebnis in artifacts/measure-motion.md, Ziele ≤ 5 % CPU und ≤ 80 MB je Kamera. -MotionSensitivity 1–10 (Standard 5)
+#   setzt die Empfindlichkeit; -KeepHome behält den Testordner mit Ereignissen und Bildern zum Ansehen.
 # Dauertest (specs/003 V40): powershell -ExecutionPolicy Bypass -File tools/measure.ps1 -Soak [-SoakMinutes 30]
 #   startet die App mit geschlossenem Flyout und 3 überwachten Prüfclip-Kameras (moving-box, two-phases, fmp4-box als
 #   endlose Schleife über --dev-serve-folder, <clip>/loop.m3u8), nimmt alle 15 s den privaten Arbeitssatz von App und
@@ -27,6 +28,8 @@ param(
         'https://hofkamera.weidezaun.net/hls/cam1/index.m3u8',
         'https://hofkamera.weidezaun.net/hls/cam2/index.m3u8'),
     [int]$MotionSeconds = 60,
+    [int]$MotionSensitivity = 5,
+    [switch]$KeepHome,
     [string]$VideoDevice = '',
     [string]$Quality = '720p',
     [int]$StreamSeconds = 60,
@@ -217,10 +220,10 @@ if ($Motion) {
     $motionCameras = @($MotionStreams | ForEach-Object {
         $n++
         [ordered]@{ id = [guid]::NewGuid().ToString(); name = "CAM $n"; streamUrl = $_; enabled = $true
-            motion = [ordered]@{ enabled = $true; sensitivity = 5 } }
+            motion = [ordered]@{ enabled = $true; sensitivity = $MotionSensitivity } }
     })
     function WriteMotionSettings([bool]$on) {
-        [ordered]@{ schemaVersion = 2; cameras = $motionCameras; motion = [ordered]@{ enabled = $on } } | ConvertTo-Json -Depth 6 |
+        [ordered]@{ schemaVersion = 2; cameras = $motionCameras; motion = [ordered]@{ enabled = $on; autoOpen = $false; autoSwitch = $false } } | ConvertTo-Json -Depth 6 |
             Set-Content -Path (Join-Path $home_ 'settings.json') -Encoding UTF8
     }
     function MotionLog { Get-ChildItem (Join-Path $home_ 'logs') -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object {
@@ -312,7 +315,7 @@ if ($Motion) {
     Write-Host $md
     Set-Content -Path (Join-Path $artifacts 'measure-motion.md') -Value $md -Encoding UTF8
     Write-Host ($(if ($ok) { 'PASS' } else { 'FAIL' }))
-    if ($ok) { Remove-Item -Recurse -Force $home_ -ErrorAction SilentlyContinue } else { Write-Host "Log: $home_\logs" }
+    if ($ok -and -not $KeepHome) { Remove-Item -Recurse -Force $home_ -ErrorAction SilentlyContinue } else { Write-Host "Testordner: $home_" }
     exit ($(if ($ok) { 0 } else { 1 }))
 }
 

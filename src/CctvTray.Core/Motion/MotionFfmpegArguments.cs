@@ -21,7 +21,7 @@ public static class MotionFfmpegArguments
     public static readonly TimeSpan FrameInterval = TimeSpan.FromSeconds(1.0 / FramesPerSecond);
 
     /// <summary>
-    /// Langlaufender Dekoder: MPEG-TS bzw. fragmentiertes MP4 von stdin → 160×90 Grau mit 2 fps als Rohdaten auf stdout
+    /// Langlaufender Dekoder: MPEG-TS bzw. fragmentiertes MP4 von stdin → 320×180 Grau mit 2 fps als Rohdaten auf stdout
     /// (je Frame <see cref="MotionDetector.FrameSize"/> Bytes). <c>-thread_type slice</c> statt Frame-Threading und
     /// kurzes Proben, weil ffmpeg sonst je ein Segment zurückhält (Verzögerung ≤ 3 s, specs/003 plan.md › Dekodierung).
     /// Dekodiert wird per Prozessor ohne <c>-hwaccel</c>: Hardware-Dekodierung belegte ~190 MB je Kamera (SC-203: ≤ 80 MB).
