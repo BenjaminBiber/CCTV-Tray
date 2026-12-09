@@ -7,6 +7,7 @@ import { applyAppearance } from './appearance.js';
 import { sharedNoise } from './noise.js';
 import { createTile } from './tile.js';
 import { initialView, reduceView } from './view-state.js';
+import { setTileMotion, createThrottledReporter, createMotionView, channelOfCamera } from './motion.js';
 import { createContextMenu, menuItems } from './context-menu.js';
 import { createSequencer } from './sequencer.js';
 import { canSnapshot, captureFrame, snapshotMessage, MESSAGE_MS } from './snapshot.js';
@@ -26,6 +27,9 @@ const BEZEL_IDLE_MS = 3000;
 const DOUBLE_CLICK_GUARD_MS = 500;
 
 let view = initialView();
+const motionView = createMotionView();
+/** Kameras mit laufender Bewegung (IDs), überdauert einen Neuaufbau des Rasters. */
+const motionCameras = new Set();
 let viewEnteredAt = 0;
 let bezelTimer = null;
 
@@ -140,8 +144,10 @@ function onSnapshotReply(type, message) {
 /**
  * Wendet ein Ansichtsereignis an (view-state.js) und setzt das Ergebnis im DOM um.
  * @param {{type: string, channel?: number, direction?: 1 | -1}} event
+ * @param {boolean} [automatic] vom Host wegen Bewegung ausgelöst; sonst verwirft eine Nutzeraktion die gemerkte Ansicht
  */
-function viewEvent(event) {
+function viewEvent(event, automatic = false) {
+  if (!automatic) motionView.clear();
   const previous = view;
   view = reduceView(view, { ...event, channels: channels() });
   if (view === previous) return;
@@ -201,6 +207,7 @@ function applyConfig(message) {
     if (running) tile.start();
   }
   tiles = next;
+  for (const tile of tiles.values()) setTileMotion(tile.element, motionCameras.has(tile.camera.id));
   view = reduceView(view, { type: 'channels', channels: channels() });
   renderGrid();
   // Ein geändertes Intervall gilt ab sofort.
@@ -213,6 +220,31 @@ function applyConfig(message) {
 }
 
 on('config', applyConfig);
+
+on('motion.state', (message) => {
+  if (typeof message.cameraId !== 'string') return;
+  if (message.active === true) motionCameras.add(message.cameraId);
+  else motionCameras.delete(message.cameraId);
+  const channel = channelOfCamera(tiles, message.cameraId);
+  setTileMotion(channel === null ? undefined : tiles.get(channel)?.element, message.active === true);
+  send('log', { level: 'info', message: `monitor: motion ${message.active === true ? 'on' : 'off'} channel=${channel ?? '-'}` });
+});
+
+on('motion.view', (message) => {
+  if (message.action === 'select') {
+    const channel = channelOfCamera(tiles, message.cameraId);
+    if (channel !== null) viewEvent(motionView.select(view, channel), true);
+  } else if (message.action === 'restore') {
+    const event = motionView.restore();
+    if (event) viewEvent(event, true);
+  }
+});
+
+// Bedienung (Klick, Taste, Kontextmenü) startet die Bedienpause im Host neu (specs/003 US1.5).
+const reportInteraction = createThrottledReporter((kind) => send('user.interaction', { kind }), () => performance.now());
+document.addEventListener('pointerdown', () => reportInteraction('pointer'), true);
+document.addEventListener('keydown', () => reportInteraction('key'), true);
+document.addEventListener('contextmenu', () => reportInteraction('contextmenu'), true);
 
 on('streams.start', () => {
   running = true;

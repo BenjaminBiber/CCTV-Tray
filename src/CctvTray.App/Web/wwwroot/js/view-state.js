@@ -3,7 +3,7 @@
 
 /**
  * @typedef {{mode: 'grid' | 'single', focusedChannel: number | null, audioOn: boolean, sequencer: boolean}} ViewState
- * @typedef {{type: string, channel?: number, channels?: number[], direction?: 1 | -1}} ViewEvent
+ * @typedef {{type: string, channel?: number, channels?: number[], direction?: 1 | -1, previous?: ViewState}} ViewEvent
  */
 
 /** @returns {ViewState} Startzustand: Raster, stumm, Sequencer aus. */
@@ -29,7 +29,8 @@ function focus(state, channel, channels) {
  *
  * Ereignisse: `select` (Klick, Kontextmenü, Taste 1–9; `channel`), `enter` (Enter: erster Kanal im Raster),
  * `step` (Pfeiltasten; `direction` ±1, mit Umlauf), `back` (Esc/Doppelklick in der Einzelansicht),
- * `advance` (Sequencer-Schritt zu `channel`, nur bei laufendem Sequencer), `toggleAudio`, `toggleSequencer`, `hidden` (Flyout unsichtbar: Ton aus), `channels` (Kamerawechsel per config).
+ * `advance` (Sequencer-Schritt zu `channel`, nur bei laufendem Sequencer), `toggleAudio`, `toggleSequencer`, `hidden` (Flyout unsichtbar: Ton aus), `channels` (Kamerawechsel per config),
+ * `motion-select` (Umschalten bei Bewegung zu `channel`), `motion-restore` (zurück zu `previous`).
  * `channels` enthält die Kanäle mit Kamera.
  * @param {ViewState} state
  * @param {ViewEvent} event
@@ -65,6 +66,16 @@ export function reduceView(state, event) {
       return state.mode === 'single' ? { ...state, sequencer: !state.sequencer } : state;
     case 'hidden':
       return state.audioOn ? { ...state, audioOn: false } : state;
+    case 'motion-select':
+      // Automatisches Umschalten bei Bewegung (specs/003 FR-205); stoppt wie eine manuelle Wahl den Sequencer.
+      return focus(state, event.channel, channels);
+    case 'motion-restore': {
+      // Rückkehr zur gemerkten Ansicht; ist deren Kanal weg, ins Raster.
+      const previous = event.previous;
+      if (!previous) return state;
+      if (previous.mode === 'single' && !channels.includes(previous.focusedChannel)) return GRID;
+      return { ...previous, audioOn: false };
+    }
     case 'channels':
       return state.mode === 'single' && !channels.includes(state.focusedChannel) ? GRID : state;
     default:

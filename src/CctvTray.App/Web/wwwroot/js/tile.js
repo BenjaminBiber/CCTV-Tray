@@ -54,7 +54,7 @@ export function createTile(camera, deps) {
   const clock = element('div', 'osd-clock', timestamp(new Date()));
   const rec = element('div', 'osd-rec', '● REC');
   const status = element('div', 'osd-status');
-  status.append(element('div', 'osd-seq', 'SEQ'), element('div', 'osd-audio', 'AUDIO ON'));
+  status.append(element('div', 'osd-motion', 'MOTION'), element('div', 'osd-seq', 'SEQ'), element('div', 'osd-audio', 'AUDIO ON'));
   osd.append(label, clock, rec, status);
   const flash = element('div', 'tile-flash');
   const notice = element('div', 'tile-notice');
