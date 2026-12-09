@@ -7,6 +7,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
 ### Added
 
 - **Vollbild-Ansicht der Aufnahmen**: Doppelklick oder Enter unter „Bewegungen…“ spielt den Clip eines Ereignisses
