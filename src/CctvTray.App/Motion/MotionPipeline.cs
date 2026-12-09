@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using CctvTray.App.Platform;
 using CctvTray.Core.Motion;
@@ -345,7 +346,7 @@ public sealed class MotionPipeline : IAsyncDisposable
         var latency = position is null ? -1 : (_time.GetUtcNow() - position.ArrivedUtc).TotalMilliseconds;
         LogMotionStarted(
             _logger, name, motionEvent.Id, position?.Segment.Sequence ?? -1, position?.Offset.TotalSeconds ?? 0,
-            result.Fraction, latency, motionEvent.ImageFile ?? "–");
+            result.Fraction, result.Box, latency, motionEvent.ImageFile ?? "–");
         Raise(new MotionChangedEventArgs(_target.CameraId, true, result.Fraction, result.Box));
         _stored(motionEvent);
     }
@@ -419,10 +420,15 @@ public sealed class MotionPipeline : IAsyncDisposable
         logger.LogError(exception, "Bewegung {Camera}: Ereignis konnte nicht gespeichert werden", camera);
 
     private static void LogMotionStarted(
-        ILogger logger, string camera, Guid id, long sequence, double offset, double fraction, double latency, string image) =>
+        ILogger logger, string camera, Guid id, long sequence, double offset, double fraction, MotionBox? box, double latency,
+        string image) =>
         logger.LogInformation(
-            "Bewegung {Camera}: Beginn {EventId} (Segment {Sequence} +{Offset:0.0} s, Fläche {Fraction:P1}, {Latency:0} ms seit Segment-Eintreffen, Bild {Image})",
-            camera, id.ToString(), sequence, offset, fraction, latency, image);
+            "Bewegung {Camera}: Beginn {EventId} (Segment {Sequence} +{Offset:0.0} s, Fläche {Fraction:P1}, Region {Box}, {Latency:0} ms seit Segment-Eintreffen, Bild {Image})",
+            camera, id.ToString(), sequence, offset, fraction, Describe(box), latency, image);
+
+    private static string Describe(MotionBox? box) => box is { } b
+        ? string.Create(CultureInfo.InvariantCulture, $"x {b.X:P0} y {b.Y:P0} b {b.Width:P0} h {b.Height:P0}")
+        : "–";
 
     private static void LogMotionEnded(ILogger logger, string camera, Guid id, double seconds, double peak) =>
         logger.LogInformation("Bewegung {Camera}: Ende {EventId} nach {Seconds:0.0} s (Spitze {Peak:P1})", camera, id.ToString(), seconds, peak);
