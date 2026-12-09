@@ -8,7 +8,7 @@ Die Erkennung läuft **im Host**, nicht in der WebView. Nur dort läuft sie unab
 Flyout sichtbar ist; eine versteckte WebView2 drosselt Timer und Video-Dekodierung. Pro überwachter Kamera:
 
 ```text
-HlsSegmentFetcher ──TS-Segmente──▶ ffmpeg (stdin → 160×90 Grau, 2 fps → stdout) ──Frames──▶ MotionDetector
+HlsSegmentFetcher ──TS-Segmente──▶ ffmpeg (stdin → 320×180 Grau, 2 fps → stdout) ──Frames──▶ MotionDetector
       │ über StreamProxy (gleiche Cookies/Whitelist)                                          │
       └─ hält die letzten Segmente für das Ereignisbild                                       ▼
                                                      MotionMonitorService ─▶ MotionEventStore (JPEG + JSONL)
@@ -47,7 +47,7 @@ geladen. Das gilt nur, wenn die WebView dieselbe Variante spielt; sonst lädt si
     der Dekoder so viele Frames zurück, wie ein Segment hat, und das Proben wartet beim Start auf ein weiteres
     Segment. Ohne die Optionen lag die Verzögerung vom Segment-Eintreffen bis zum Ereignis bei 2–2,5 s, mit ihnen
     kommen die Frames eines Segments wenige Millisekunden nach dem Schreiben.
-  - Dekodiert wird per Prozessor, ohne `-hwaccel`: Bei 160×90 Grau mit 2 fps bringt der Grafikchip kaum etwas, belegte
+  - Dekodiert wird per Prozessor, ohne `-hwaccel`: Bei 320×180 Grau mit 2 fps bringt der Grafikchip kaum etwas, belegte
     aber mit zwei 1080p-Kameras 187 MB je Kamera (Software: 76 MB, 0,17 % CPU auf i7-14700). Entscheidung CCTV-F0002.
   - Bei `Discontinuity` oder Stream-Neustart wird ffmpeg neu gestartet und der Detektor zurückgesetzt.
   - Nach einem Fehler startet die Pipeline mit Backoff (1 s, verdoppelt bis 30 s) neu und setzt nach dem zuletzt
@@ -57,10 +57,13 @@ geladen. Das gilt nur, wenn die WebView dieselbe Variante spielt; sonst lädt si
   - Ohne ffmpeg (Debug-Build ohne `fetch-ffmpeg`) bleibt die Erkennung aus, mit einer einmaligen Meldung im Log;
     `MotionMonitorService.IsUnavailable` steht für die Meldung im Kameradialog bereit.
 - **MotionDetector** (Core, rein, deterministisch):
-  - Eingabe: Grau-Frames 160×90.
+  - Eingabe: Grau-Frames 320×180.
   - 3×3-Box-Blur, dann Differenz gegen ein laufendes Hintergrundmodell (exponentieller Mittelwert, α = 0,05; in Bewegungsphasen langsamer, α = 0,01).
-  - Pixel-Schwelle und Mindestfläche aus der Empfindlichkeit 1–10 (linear zwischen Niedrig: Δ ≥ 40 / ≥ 3 % und Hoch: Δ ≥ 12 / ≥ 0,2 %; Standard 5 ≈ Δ 25 / 0,8 %).
-  - Die Maske aus den Ignorier-Zonen wird auf das 160×90-Raster gerundet.
+  - Pixel-Schwelle und Mindestfläche aus der Empfindlichkeit 1–10 (stückweise linear: 1 = Niedrig Δ ≥ 40 / ≥ 3 %, 5 = Standard Δ ≥ 25 / ≥ 0,8 %, 10 = Hoch Δ ≥ 12 / ≥ 0,1 %).
+  - Lichtwechsel (> 60 % geändert) wird gegen die Gesamtfläche geprüft; die Mindestfläche gilt für die größte
+    8-zusammenhängende Region geänderter Pixel (iterativer Flood-Fill mit wiederverwendeten Puffern), deren
+    Bounding Box die Ereignis-Region ist. Verstreutes Rauschen summiert sich so nicht zu einer Meldung.
+  - Die Maske aus den Ignorier-Zonen wird auf das 320×180-Raster gerundet.
   - Geänderte Empfindlichkeit oder Zonen übernimmt der laufende Detektor ohne Neustart (`Configure`); das
     Hintergrundmodell bleibt. Nur eine neue Adresse startet die Pipeline neu.
   - Ab > 60 % geänderter Fläche gilt das Bild als Lichtwechsel: Modell neu aufbauen, 3 s Sperre.
@@ -149,7 +152,7 @@ den `StreamHttpServer` aus specs/002 im Debug-Modus `--dev-serve-folder`.
 ## Constitution Check
 
 - **I**: Markierung im Retro-Stil (OSD `MOTION`); Ereignisbilder sind Rohbilder. ✅
-- **II Ressourcen**: Abweichung, siehe Constitution v1.2.1. Im Hintergrund laufen nur Kameras, die der Nutzer ausdrücklich überwacht, mit niedrigster Variante, 2 fps Analyse in 160×90 Grau (Software-Dekodierung, ≤ 80 MB je Kamera) und gemeinsamem Segment-Cache. Der globale Schalter beendet alles. ✅ (nach Amendment)
+- **II Ressourcen**: Abweichung, siehe Constitution v1.2.1. Im Hintergrund laufen nur Kameras, die der Nutzer ausdrücklich überwacht, mit niedrigster Variante, 2 fps Analyse in 320×180 Grau (Software-Dekodierung, ≤ 80 MB je Kamera) und gemeinsamem Segment-Cache. Der globale Schalter beendet alles. ✅ (nach Amendment)
 - **III**: Jede Kamera hat einen eigenen Monitor mit eigener Fehlerbehandlung; Ausfälle erzeugen keine Ereignisse. ✅
 - **IV**: Ereignisse bleiben lokal; keine neuen Netzziele. ✅
 - **V**: Bilddifferenz statt Objekterkennung; vorhandenes ffmpeg wird wiederverwendet. ✅
