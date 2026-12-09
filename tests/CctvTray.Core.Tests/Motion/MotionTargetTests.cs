@@ -58,6 +58,23 @@ public class MotionTargetTests
         }));
     }
 
+    [Fact]
+    public void NeedsRestart_OnlyForNewUrl()
+    {
+        var camera = Cam("https://a.test/1.m3u8");
+        var target = Target(camera);
+
+        Assert.False(target.NeedsRestart(Target(camera with { Motion = camera.Motion with { Sensitivity = 9 } })));
+        Assert.False(target.NeedsRestart(Target(camera with
+        {
+            Motion = camera.Motion with { IgnoreZones = [new IgnoreZone { Width = 0.5, Height = 0.5 }] },
+        })));
+        Assert.True(target.NeedsRestart(Target(camera with { StreamUrl = "https://a.test/2.m3u8" })));
+    }
+
+    private static MotionTarget Target(Camera camera) =>
+        Assert.Single(MotionTarget.From(new AppSettings { Cameras = [camera] }));
+
     private static string Signature(Camera camera) =>
         Assert.Single(MotionTarget.From(new AppSettings { Cameras = [camera] })).Signature;
 }
