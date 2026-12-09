@@ -33,6 +33,12 @@ public static class DevMode
     /// <summary>Bewegungserkennung startet, als fehle ffmpeg.</summary>
     public const string MotionNoFfmpegArgument = "--dev-motion-no-ffmpeg";
 
+    /// <summary>Vollbild/„Nicht stören“ simulieren: Bewegung öffnet den Monitor nicht.</summary>
+    public const string MotionBusyArgument = "--dev-motion-busy";
+
+    /// <summary>Bedienung simulieren wie <c>user.interaction</c> (an die laufende Instanz weitergeleitet).</summary>
+    public const string MotionInteractArgument = "--dev-motion-interact";
+
     /// <summary>„Konfiguration neu laden“ auslösen (an die laufende Instanz weitergeleitet).</summary>
     public const string ReloadConfigArgument = "--dev-reload-config";
 
@@ -40,7 +46,7 @@ public static class DevMode
     public static IReadOnlyList<string> ForwardedArguments { get; } =
     [
         StreamStartArgument, StreamStopArgument, StreamSuspendArgument, ExitArgument,
-        MotionSuspendArgument, MotionResumeArgument, ReloadConfigArgument,
+        MotionSuspendArgument, MotionResumeArgument, MotionInteractArgument, ReloadConfigArgument,
     ];
 
     /// <summary>Debug-Argumente sind freigeschaltet (Debug-Build oder <c>CCTVTRAY_DEV=1</c>).</summary>

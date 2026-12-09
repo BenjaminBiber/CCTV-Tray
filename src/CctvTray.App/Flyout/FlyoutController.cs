@@ -4,6 +4,7 @@ using CctvTray.App.Snapshots;
 using CctvTray.App.Tray;
 using CctvTray.App.Web;
 using CctvTray.Core.Bridge;
+using CctvTray.Core.Motion;
 using CctvTray.Core.Placement;
 using CctvTray.Core.Playback;
 using CctvTray.Core.Settings;
@@ -38,6 +39,8 @@ public sealed class FlyoutController : IDisposable
     private bool _pageReady;
     private ConfigMessage _config;
     private bool _pinned;
+    private readonly Dictionary<Guid, MotionStateMessage> _motion = [];
+    private MotionViewMessage? _pendingMotionView;
 
     /// <summary>
     /// Erzeugt den Controller; das Fenster entsteht beim ersten Öffnen.
@@ -131,6 +134,7 @@ public sealed class FlyoutController : IDisposable
         }
 
         _guard.Reset();
+        ShownAutomatically = false;
         var (placement, monitor, icon) = ComputePlacement();
 
         // Vor und nach dem Anzeigen setzen: Ein Monitorwechsel mit anderem DPI lässt WPF die Größe anpassen.
@@ -156,6 +160,84 @@ public sealed class FlyoutController : IDisposable
         VisibilityChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Zeigt das Flyout wegen Bewegung, ohne den Fokus zu nehmen (specs/003 FR-206, SC-204): kein <c>Activate</c>,
+    /// kein <c>SetForegroundWindow</c>; liegt bis zur ersten Bedienung oben.
+    /// </summary>
+    public void ShowNoActivate()
+    {
+        var window = EnsureWindow();
+        if (IsVisible)
+        {
+            return;
+        }
+
+        _guard.Reset();
+        var (placement, _, _) = ComputePlacement();
+        var foregroundBefore = NativeMethods.GetForegroundWindow();
+        Place(placement.Rect);
+        IsVisible = true;
+        ShownAutomatically = true;
+        window.ShowActivated = false;
+        window.Topmost = true;
+        window.Show();
+        window.ShowActivated = true;
+        Place(placement.Rect);
+        var foregroundAfter = NativeMethods.GetForegroundWindow();
+
+        _logger.LogInformation(
+            "Flyout shown without activation at {Rect}, Vordergrund vorher {Before:X} nachher {After:X} unverändert {Same}",
+            Format(GetWindowRect()), (long)foregroundBefore, (long)foregroundAfter, foregroundBefore == foregroundAfter);
+
+        _attach ??= AttachWebViewAsync(window);
+        _lifecycle.FlyoutOpened();
+        Send(new VisibilityMessage(true));
+        VisibilityChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary><c>true</c>, wenn das sichtbare Flyout von <see cref="ShowNoActivate"/> geöffnet wurde.</summary>
+    public bool ShownAutomatically { get; private set; }
+
+    /// <summary>Der Nutzer hat in der Web-Oberfläche etwas bedient (<c>user.interaction</c>).</summary>
+    public event EventHandler? UserInteracted;
+
+    /// <summary>Der Pin wurde umgeschaltet.</summary>
+    public event EventHandler? PinChanged;
+
+    /// <summary>Meldet der Web-Oberfläche Beginn oder Ende einer Bewegung; wird nach <c>ready</c> wiederholt.</summary>
+    /// <param name="cameraId">Kamera.</param>
+    /// <param name="active">Beginn oder Ende.</param>
+    /// <param name="box">Umrandung oder <c>null</c>.</param>
+    public void SendMotionState(Guid cameraId, bool active, MotionBox? box)
+    {
+        var message = new MotionStateMessage(cameraId, active, box);
+        if (active)
+        {
+            _motion[cameraId] = message;
+        }
+        else
+        {
+            _motion.Remove(cameraId);
+        }
+
+        Send(message);
+    }
+
+    /// <summary>Schaltet die Ansicht wegen Bewegung um bzw. zurück; ist die Seite noch nicht bereit, nach <c>ready</c>.</summary>
+    /// <param name="action"><c>select</c> oder <c>restore</c>.</param>
+    /// <param name="cameraId">Kamera bei <c>select</c>.</param>
+    public void SendMotionView(string action, Guid? cameraId)
+    {
+        var message = new MotionViewMessage(action, cameraId);
+        if (_bridge is null || !_pageReady)
+        {
+            _pendingMotionView = message;
+            return;
+        }
+
+        Send(message);
+    }
+
     /// <summary>Ob das Flyout angepinnt ist (nicht gespeichert, startet abgepinnt).</summary>
     public bool IsPinned => _pinned;
 
@@ -172,6 +254,7 @@ public sealed class FlyoutController : IDisposable
 
         _logger.LogInformation("Pin {State}, Topmost {Topmost}", _pinned ? "an" : "aus", _window?.Topmost ?? false);
         Send(new PinStateMessage(_pinned));
+        PinChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -297,6 +380,8 @@ public sealed class FlyoutController : IDisposable
 
         // Vor Window.Hide zurücksetzen: Das Ausblenden löst selbst noch einmal Deactivated aus.
         IsVisible = false;
+        ShownAutomatically = false;
+        _window.Topmost = _pinned;
         _window.Hide();
         _logger.LogInformation("Flyout hidden ({Reason})", reason);
         Send(new VisibilityMessage(false));
@@ -362,6 +447,20 @@ public sealed class FlyoutController : IDisposable
                     Send(new StreamsStartMessage());
                 }
 
+                foreach (var motion in _motion.Values)
+                {
+                    Send(motion);
+                }
+
+                if (_pendingMotionView is { } pending)
+                {
+                    _pendingMotionView = null;
+                    Send(pending);
+                }
+
+                break;
+            case UserInteractionMessage:
+                UserInteracted?.Invoke(this, EventArgs.Empty);
                 break;
             case FlyoutCloseMessage:
                 if (_pinned)

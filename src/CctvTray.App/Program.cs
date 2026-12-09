@@ -97,6 +97,8 @@ public static class Program
             builder.Services.AddSingleton<MotionFrameGrabber>();
             builder.Services.AddSingleton<MotionMonitorService>();
             builder.Services.AddHostedService(sp => sp.GetRequiredService<MotionMonitorService>());
+            builder.Services.AddSingleton<FullscreenGuard>();
+            builder.Services.AddSingleton<MotionViewCoordinator>();
 #if DEBUG
             builder.Services.AddTransient<DevListDevices>();
             builder.Services.AddTransient<DevDiscover>();
