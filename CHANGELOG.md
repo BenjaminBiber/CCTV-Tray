@@ -7,6 +7,16 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-09
+
+### Fixed
+
+- **Checkboxen** zeigen das Häkchen wieder: Im Retro-Theme war es fast schwarz auf dunklem Grund und damit
+  unsichtbar (z. B. „Bewegung erkennen“ im Kameradialog). Neues Häkchen in Phosphor-Grün, dazu Hover-, Fokus-
+  und Deaktiviert-Zustand im Retro-Stil.
+- **Auswahllisten** (Stream-Dialog, Kamerafilter unter „Bewegungen…“) sind wieder lesbar: helle Schrift auf
+  hellgrauem Kasten ersetzt durch dunkle Liste im Retro-Stil.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
