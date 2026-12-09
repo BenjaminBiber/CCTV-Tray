@@ -37,6 +37,9 @@ public sealed class MotionDetector
     /// <summary>Ab diesem Flächenanteil zählt eine Region auch ohne Überlappung mit dem vorherigen Bild.</summary>
     public const double LargeAreaFraction = 0.03;
 
+    /// <summary>Größte Änderung eines Hintergrundpixels je Bild (Grauwerte).</summary>
+    public const float MaxBackgroundStep = 1f;
+
     /// <summary>Aufwärmphase nach Start, Reset oder Lichtwechsel.</summary>
     public static readonly TimeSpan WarmUp = TimeSpan.FromSeconds(3);
 
@@ -46,7 +49,14 @@ public sealed class MotionDetector
     private readonly float[] _background = new float[FrameSize];
     private readonly byte[] _blurred = new byte[FrameSize];
     private readonly bool[] _changed = new bool[FrameSize];
+    private int[] _labelsNow = new int[FrameSize];
+    private int[] _labelsBefore = new int[FrameSize];
     private readonly int[] _stack = new int[FrameSize];
+    private readonly int[] _pixels = new int[FrameSize];
+    private readonly byte[][] _warmFrames = [new byte[FrameSize], new byte[FrameSize], new byte[FrameSize], new byte[FrameSize], new byte[FrameSize]];
+    private readonly byte[] _median = new byte[5];
+    private readonly byte[] _raw = new byte[FrameSize];
+    private int _warmCount;
     private readonly Lock _sync = new();
     private MotionRegion[] _current = new MotionRegion[MaxRegions];
     private MotionRegion[] _previous = new MotionRegion[MaxRegions];
@@ -104,6 +114,7 @@ public sealed class MotionDetector
         _aboveInRow = 0;
         _previousCount = 0;
         _previousCandidates = false;
+        Array.Clear(_labelsBefore);
     }
 
     /// <summary>Analysiert einen Frame.</summary>
@@ -148,6 +159,7 @@ public sealed class MotionDetector
         }
 
         Blur(frame, _blurred);
+        frame.CopyTo(_raw);
 
         if (!_initialized)
         {
@@ -179,15 +191,25 @@ public sealed class MotionDetector
         }
 
         var minCount = _profile.MinAreaFraction * _evaluated;
+        Array.Clear(_labelsNow);
         var (largest, minX, minY, maxX, maxY) = FindRegions(minCount);
         var fraction = _evaluated == 0 ? 0 : largest / (double)_evaluated;
         var (counted, matched) = Evaluate();
         (_previous, _current) = (_current, _previous);
+        (_labelsBefore, _labelsNow) = (_labelsNow, _labelsBefore);
         _previousCount = _currentCount;
         var previousCounts = _previousCandidates;
         _previousCandidates = timestamp >= _warmUpUntil && _currentCount > 0;
 
-        UpdateBackground(_active ? ActiveAlpha : IdleAlpha);
+        if (timestamp < _warmUpUntil)
+        {
+            WarmUpBackground();
+        }
+        else
+        {
+            UpdateBackground(_active ? ActiveAlpha : IdleAlpha);
+        }
+
         MotionBox? box = largest == 0
             ? null
             : new MotionBox(
@@ -244,7 +266,7 @@ public sealed class MotionDetector
             var region = _current[c];
             for (var p = 0; p < _previousCount; p++)
             {
-                if (region.Matches(_previous[p]))
+                if (region.Matches(_previous[p]) && PixelOverlap(region, _previous[p]) >= MotionRegion.MinPixelOverlap * region.Count)
                 {
                     return (true, true);
                 }
@@ -256,6 +278,25 @@ public sealed class MotionDetector
         return (counted, false);
     }
 
+    /// <summary>Pixel von <paramref name="now"/>, die schon zu <paramref name="before"/> gehörten.</summary>
+    private int PixelOverlap(MotionRegion now, MotionRegion before)
+    {
+        var overlap = 0;
+        for (var y = Math.Max(now.MinY, before.MinY); y <= Math.Min(now.MaxY, before.MaxY); y++)
+        {
+            for (var x = Math.Max(now.MinX, before.MinX); x <= Math.Min(now.MaxX, before.MaxX); x++)
+            {
+                var i = (y * FrameWidth) + x;
+                if (_labelsNow[i] == now.Label && _labelsBefore[i] == before.Label)
+                {
+                    overlap++;
+                }
+            }
+        }
+
+        return overlap;
+    }
+
     /// <summary>
     /// Sucht per iterativem Flood-Fill alle 8-zusammenhängenden Regionen in <see cref="_changed"/>; besuchte Pixel
     /// werden dabei gelöscht. Die größten <see cref="MaxRegions"/> ab <paramref name="minCount"/> Pixeln landen
@@ -265,6 +306,7 @@ public sealed class MotionDetector
     private (int Count, int MinX, int MinY, int MaxX, int MaxY) FindRegions(double minCount)
     {
         _currentCount = 0;
+        var label = 0;
         (int Count, int MinX, int MinY, int MaxX, int MaxY) best = (0, 0, 0, -1, -1);
         for (var start = 0; start < FrameSize; start++)
         {
@@ -280,6 +322,7 @@ public sealed class MotionDetector
             while (top > 0)
             {
                 var i = _stack[--top];
+                _pixels[count] = i;
                 var x = i % FrameWidth;
                 var y = i / FrameWidth;
                 count++;
@@ -308,7 +351,14 @@ public sealed class MotionDetector
 
             if (count > 0 && count >= minCount)
             {
-                Insert(new MotionRegion(count, minX, minY, maxX, maxY));
+                // Label-Karte für die Pixel-Überlappung mit dem nächsten Bild.
+                label++;
+                for (var p = 0; p < count; p++)
+                {
+                    _labelsNow[_pixels[p]] = label;
+                }
+
+                Insert(new MotionRegion(count, minX, minY, maxX, maxY, label));
             }
         }
 
@@ -348,12 +398,50 @@ public sealed class MotionDetector
             _background[i] = _blurred[i];
         }
 
+        Array.Copy(_raw, _warmFrames[0], FrameSize);
+        _warmCount = 1;
         _initialized = true;
         _active = false;
         _aboveInRow = 0;
         _previousCount = 0;
         _previousCandidates = false;
+        Array.Clear(_labelsBefore);
         _warmUpUntil = timestamp + WarmUp;
+    }
+
+    /// <summary>
+    /// Aufwärmphase: Hintergrund = Median je Pixel über die letzten bis zu 5 ungefilterten Bilder, danach geglättet.
+    /// So bleiben Flocken der ersten Bilder nicht als stehende „Geister“ im Hintergrund, die der Schneefilter sonst als
+    /// beständige Region zählt.
+    /// </summary>
+    private void WarmUpBackground()
+    {
+        Array.Copy(_raw, _warmFrames[_warmCount % _warmFrames.Length], FrameSize);
+        _warmCount++;
+        var n = Math.Min(_warmCount, _warmFrames.Length);
+        for (var i = 0; i < FrameSize; i++)
+        {
+            for (var k = 0; k < n; k++)
+            {
+                var v = _warmFrames[k][i];
+                var j = k;
+                while (j > 0 && _median[j - 1] > v)
+                {
+                    _median[j] = _median[j - 1];
+                    j--;
+                }
+
+                _median[j] = v;
+            }
+
+            _raw[i] = _median[n / 2];
+        }
+
+        Blur(_raw, _blurred);
+        for (var i = 0; i < FrameSize; i++)
+        {
+            _background[i] = _blurred[i];
+        }
     }
 
     private void UpdateBackground(double alpha)
@@ -361,7 +449,8 @@ public sealed class MotionDetector
         var a = (float)alpha;
         for (var i = 0; i < FrameSize; i++)
         {
-            _background[i] += (_blurred[i] - _background[i]) * a;
+            // Schrittweite begrenzt: Flocken heben den Hintergrund kaum an und hinterlassen keine stehenden Geister.
+            _background[i] += Math.Clamp((_blurred[i] - _background[i]) * a, -MaxBackgroundStep, MaxBackgroundStep);
         }
     }
 
