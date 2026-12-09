@@ -3,7 +3,9 @@ namespace CctvTray.Core.Motion;
 /// <summary>
 /// Bilddifferenz-Detektor für Grau-Frames 320×180 (specs/003 plan.md › MotionDetector): 3×3-Box-Blur,
 /// Differenz gegen ein exponentiell gemitteltes Hintergrundmodell, Ignorier-Zonen, Lichtwechsel-Schutz,
-/// Mindestfläche gegen die größte 8-zusammenhängende Region geänderter Pixel (verstreutes Rauschen zählt nicht), Start nach 2 Frames über der Schwelle und Ende nach 5 s darunter. Deterministisch; nach dem Konstruktor
+/// Mindestfläche je 8-zusammenhängender Region geänderter Pixel (verstreutes Rauschen zählt nicht), Schneefilter: eine
+/// Region zählt nur, wenn sie zu einer Region des vorherigen Frames passt (<see cref="MotionRegion.Matches"/>) oder
+/// mindestens <see cref="LargeAreaFraction"/> groß ist. Start nach 2 Frames mit gezählter Region, Ende nach 5 s ohne. Deterministisch; nach dem Konstruktor
 /// keine Allokation pro Frame. Nicht threadsicher.
 /// </summary>
 public sealed class MotionDetector
@@ -29,6 +31,12 @@ public sealed class MotionDetector
     /// <summary>Frames in Folge über der Schwelle bis <see cref="MotionTransition.MotionStarted"/>.</summary>
     public const int FramesToStart = 2;
 
+    /// <summary>Höchstzahl ausgewerteter Regionen je Bild (die größten).</summary>
+    public const int MaxRegions = 32;
+
+    /// <summary>Ab diesem Flächenanteil zählt eine Region auch ohne Überlappung mit dem vorherigen Bild.</summary>
+    public const double LargeAreaFraction = 0.03;
+
     /// <summary>Aufwärmphase nach Start, Reset oder Lichtwechsel.</summary>
     public static readonly TimeSpan WarmUp = TimeSpan.FromSeconds(3);
 
@@ -40,6 +48,11 @@ public sealed class MotionDetector
     private readonly bool[] _changed = new bool[FrameSize];
     private readonly int[] _stack = new int[FrameSize];
     private readonly Lock _sync = new();
+    private MotionRegion[] _current = new MotionRegion[MaxRegions];
+    private MotionRegion[] _previous = new MotionRegion[MaxRegions];
+    private int _currentCount;
+    private int _previousCount;
+    private bool _previousCandidates;
     private ZoneMask _mask;
     private int _evaluated;
     private SensitivityProfile _profile;
@@ -89,6 +102,8 @@ public sealed class MotionDetector
         _initialized = false;
         _active = false;
         _aboveInRow = 0;
+        _previousCount = 0;
+        _previousCandidates = false;
     }
 
     /// <summary>Analysiert einen Frame.</summary>
@@ -163,8 +178,14 @@ public sealed class MotionDetector
                 false, total, null, wasActive ? MotionTransition.MotionEnded : MotionTransition.None, true, true);
         }
 
-        var (largest, minX, minY, maxX, maxY) = LargestRegion();
+        var minCount = _profile.MinAreaFraction * _evaluated;
+        var (largest, minX, minY, maxX, maxY) = FindRegions(minCount);
         var fraction = _evaluated == 0 ? 0 : largest / (double)_evaluated;
+        var (counted, matched) = Evaluate();
+        (_previous, _current) = (_current, _previous);
+        _previousCount = _currentCount;
+        var previousCounts = _previousCandidates;
+        _previousCandidates = timestamp >= _warmUpUntil && _currentCount > 0;
 
         UpdateBackground(_active ? ActiveAlpha : IdleAlpha);
         MotionBox? box = largest == 0
@@ -181,8 +202,14 @@ public sealed class MotionDetector
         }
 
         var transition = MotionTransition.None;
-        if (largest > 0 && fraction >= _profile.MinAreaFraction)
+        if (counted)
         {
+            // Eine Überlappung belegt auch das vorherige Bild: Region dort war schon über der Mindestfläche.
+            if (matched && _aboveInRow == 0 && previousCounts)
+            {
+                _aboveInRow = 1;
+            }
+
             _aboveInRow++;
             _lastAbove = timestamp;
             if (!_active && _aboveInRow >= FramesToStart)
@@ -205,11 +232,39 @@ public sealed class MotionDetector
     }
 
     /// <summary>
-    /// Sucht per iterativem Flood-Fill die größte 8-zusammenhängende Region in <see cref="_changed"/>; besuchte Pixel
-    /// werden dabei gelöscht. Nutzt nur die vorab angelegten Puffer.
+    /// Zählt das Bild? Eine Region ab <see cref="LargeAreaFraction"/> zählt allein, sonst muss eine Region zu einer
+    /// Region des vorherigen Bilds passen (<see cref="MotionRegion.Matches"/>).
     /// </summary>
-    private (int Count, int MinX, int MinY, int MaxX, int MaxY) LargestRegion()
+    private (bool Counted, bool Matched) Evaluate()
     {
+        var large = LargeAreaFraction * _evaluated;
+        var counted = false;
+        for (var c = 0; c < _currentCount; c++)
+        {
+            var region = _current[c];
+            for (var p = 0; p < _previousCount; p++)
+            {
+                if (region.Matches(_previous[p]))
+                {
+                    return (true, true);
+                }
+            }
+
+            counted |= region.Count >= large;
+        }
+
+        return (counted, false);
+    }
+
+    /// <summary>
+    /// Sucht per iterativem Flood-Fill alle 8-zusammenhängenden Regionen in <see cref="_changed"/>; besuchte Pixel
+    /// werden dabei gelöscht. Die größten <see cref="MaxRegions"/> ab <paramref name="minCount"/> Pixeln landen
+    /// absteigend in <see cref="_current"/>. Nutzt nur die vorab angelegten Puffer.
+    /// </summary>
+    /// <returns>Die größte Region überhaupt.</returns>
+    private (int Count, int MinX, int MinY, int MaxX, int MaxY) FindRegions(double minCount)
+    {
+        _currentCount = 0;
         (int Count, int MinX, int MinY, int MaxX, int MaxY) best = (0, 0, 0, -1, -1);
         for (var start = 0; start < FrameSize; start++)
         {
@@ -250,9 +305,40 @@ public sealed class MotionDetector
             {
                 best = (count, minX, minY, maxX, maxY);
             }
+
+            if (count > 0 && count >= minCount)
+            {
+                Insert(new MotionRegion(count, minX, minY, maxX, maxY));
+            }
         }
 
         return best;
+    }
+
+    private void Insert(MotionRegion region)
+    {
+        var pos = _currentCount;
+        if (pos == MaxRegions)
+        {
+            if (_current[pos - 1].Count >= region.Count)
+            {
+                return;
+            }
+
+            pos--;
+        }
+        else
+        {
+            _currentCount++;
+        }
+
+        while (pos > 0 && _current[pos - 1].Count < region.Count)
+        {
+            _current[pos] = _current[pos - 1];
+            pos--;
+        }
+
+        _current[pos] = region;
     }
 
     private void Rebuild(TimeSpan timestamp)
@@ -265,6 +351,8 @@ public sealed class MotionDetector
         _initialized = true;
         _active = false;
         _aboveInRow = 0;
+        _previousCount = 0;
+        _previousCandidates = false;
         _warmUpUntil = timestamp + WarmUp;
     }
 
