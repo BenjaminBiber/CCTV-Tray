@@ -35,6 +35,16 @@ public sealed class MotionEventTracker(Guid cameraId, TimeZoneInfo? timeZone = n
         return _current;
     }
 
+    /// <summary>Relative Pfade von Clip und Spur eines Ereignisses (neben dem Ereignisbild, gleiche Zeitzone).</summary>
+    /// <param name="motionEvent">Ereignis.</param>
+    /// <returns>Clip- und Spurdatei relativ zum Ereignisordner.</returns>
+    public (string ClipFile, string TrackFile) ClipFilesOf(MotionEvent motionEvent)
+    {
+        ArgumentNullException.ThrowIfNull(motionEvent);
+        var local = TimeZoneInfo.ConvertTime(motionEvent.StartUtc, _timeZone).DateTime;
+        return (MotionEventStore.ClipFileName(motionEvent.CameraName, local), MotionEventStore.TrackFileName(motionEvent.CameraName, local));
+    }
+
     /// <summary>Nimmt die Fläche eines Frames während der Bewegung auf.</summary>
     /// <param name="fraction">Anteil geänderter Fläche.</param>
     public void Observe(double fraction)

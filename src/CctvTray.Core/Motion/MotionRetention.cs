@@ -2,7 +2,7 @@ namespace CctvTray.Core.Motion;
 
 /// <summary>
 /// Räumt den Ereignisspeicher auf (FR-209, SC-205): erst alles älter als <c>retentionDays</c>, dann die ältesten
-/// Ereignisse, bis die Bilder höchstens <c>maxStorageMb</c> belegen – jeweils samt Bildern.
+/// Ereignisse, bis Bilder, Clips und Spuren höchstens <c>maxStorageMb</c> belegen – jeweils samt dieser Dateien.
 /// </summary>
 /// <param name="store">Ereignisspeicher.</param>
 /// <param name="timeProvider">Uhr.</param>
@@ -30,7 +30,7 @@ public sealed class MotionRetention(MotionEventStore store, TimeProvider timePro
             }
             else
             {
-                remaining.Add((motionEvent, store.GetImageSize(motionEvent)));
+                remaining.Add((motionEvent, store.GetFilesSize(motionEvent)));
             }
         }
 
@@ -51,7 +51,7 @@ public sealed class MotionRetention(MotionEventStore store, TimeProvider timePro
 
         foreach (var motionEvent in removed)
         {
-            store.DeleteImages(motionEvent);
+            store.DeleteFiles(motionEvent);
         }
 
         await store.RewriteAsync(remaining.Skip(skip).Select(r => r.Event), cancellationToken).ConfigureAwait(false);

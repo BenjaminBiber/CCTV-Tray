@@ -125,7 +125,7 @@ in die Einzelansicht dieser Kamera.
 
 - **CameraMotionSettings** (pro Kamera in `settings.json`, `cameras[].motion`): `enabled`, `sensitivity` (1–10), `ignoreZones[]` (`x`, `y`, `width`, `height` jeweils 0–1).
 - **MotionSettings** (global, `motion`): `enabled` (Standard an), `autoOpen` (an), `autoSwitch` (an), `quietSeconds` (30), `interactionGraceSeconds` (60), `reopenCooldownSeconds` (120), `retentionDays` (7), `maxStorageMb` (500).
-- **MotionEvent**: `id`, `cameraId`, `cameraName`, `startUtc`, `endUtc`, `peak` (Anteil geänderter Fläche), `imageFile`, `thumbFile`.
+- **MotionEvent**: `id`, `cameraId`, `cameraName`, `startUtc`, `endUtc`, `peak` (Anteil geänderter Fläche), `imageFile`, `thumbFile`, `clipFile`, `trackFile`, `clipDurationMs` (FR-212).
 
 ## Success Criteria *(mandatory)*
 

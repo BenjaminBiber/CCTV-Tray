@@ -105,8 +105,9 @@ Optional; fehlt der Abschnitt, gelten die Standardwerte.
 
 ### 5d. `MotionEvent` (Index `Bewegung\events.jsonl`)
 
-Eine JSON-Zeile beim Beginn, eine zweite mit gleicher `id` beim Ende; beim Laden gewinnt die letzte Zeile.
-Ein nicht lesbarer Index wird als `events.jsonl.bak` beiseitegelegt.
+Eine JSON-Zeile beim Beginn, eine zweite mit gleicher `id` beim Ende, eine dritte, wenn der Clip erst nach dem Ende
+fertig ist; beim Laden gewinnt die letzte Zeile. Ein nicht lesbarer Index wird als `events.jsonl.bak` beiseitegelegt.
+Fehlende Felder sind `null` (ältere Zeilen ohne Clip laden unverändert).
 
 | Feld | Typ | Regeln |
 |---|---|---|
@@ -117,6 +118,9 @@ Ein nicht lesbarer Index wird als `events.jsonl.bak` beiseitegelegt.
 | `endUtc` | DateTimeOffset? | fehlt, solange die Bewegung läuft |
 | `peak` | double | größter Anteil geänderter Fläche (0–1) |
 | `imageFile` / `thumbFile` | string? | relativ zum Ereignisordner, `yyyy-MM-dd\<Kamera>_<HHmmss>.jpg` bzw. `_thumb.jpg` |
+| `clipFile` | string? | Videoclip `yyyy-MM-dd\<Kamera>_<HHmmss>.mp4` (H.264 ohne Ton, faststart); fehlt ohne Clip oder bei Fehler |
+| `trackFile` | string? | Spur `yyyy-MM-dd\<Kamera>_<HHmmss>.track.json`: `{"version":1,"points":[{"offsetMs","x","y","width","height"}]}`, Zeit ab Clipbeginn in ms, Rechteck relativ 0–1 |
+| `clipDurationMs` | long? | Länge des Clips, höchstens 60 000 |
 
 ## 6. Laufzeitzustände
 
