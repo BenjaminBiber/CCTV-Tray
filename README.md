@@ -161,6 +161,9 @@ Tray-Menü → **Kameras verwalten…** → Kamera bearbeiten → Abschnitt **Be
 - **Tipp für entfernte Objekte** (z. B. Tiere im Hintergrund einer Weide): Empfindlichkeit 9–10 wählen und alles,
   was sich ständig bewegt – flatternde Planen, Äste, Wasser, die eingeblendete Uhrzeit –, mit Zonen ausblenden.
   Regentropfen auf der Linse können auf Stufe 10 trotzdem Meldungen auslösen.
+- **Schnee und Regen**: Fallende Flocken lösen keine Meldung aus, weil ein Fleck erst zählt, wenn er über mehrere
+  Bilder an derselben Stelle bleibt. Bei dichtem Niederschlag gilt vorübergehend eine Mindestfläche von 0,5 %
+  (bei 1080p etwa 100 × 100 px); kleinere Objekte werden dann erst nach dem Schnee wieder erkannt.
 - **Zonen bearbeiten…** zeigt ein aktuelles Standbild der Kamera. Darin bis zu 8 Rechtecke aufziehen, in denen keine
   Bewegung gemeldet wird – etwa die eingeblendete Uhrzeit, Baumkronen oder eine Straße. Ecken ziehen ändert die
   Größe, `Entf` löscht die gewählte Zone.

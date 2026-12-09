@@ -5,7 +5,8 @@ namespace CctvTray.Core.Motion;
 /// Differenz gegen ein exponentiell gemitteltes Hintergrundmodell, Ignorier-Zonen, Lichtwechsel-Schutz,
 /// Mindestfläche je 8-zusammenhängender Region geänderter Pixel (verstreutes Rauschen zählt nicht), Schneefilter: eine
 /// Region zählt nur, wenn sie zu einer Region des vorherigen Frames passt (<see cref="MotionRegion.Matches"/>) oder
-/// mindestens <see cref="LargeAreaFraction"/> groß ist. Start nach 2 Frames mit gezählter Region, Ende nach 5 s ohne. Deterministisch; nach dem Konstruktor
+/// mindestens <see cref="LargeAreaFraction"/> groß ist; bei Niederschlag gilt vorübergehend eine größere Mindestfläche
+/// (<see cref="PrecipitationMinAreaFraction"/>). Start nach 2 Frames mit gezählter Region, Ende nach 5 s ohne. Deterministisch; nach dem Konstruktor
 /// keine Allokation pro Frame. Nicht threadsicher.
 /// </summary>
 public sealed class MotionDetector
@@ -40,6 +41,15 @@ public sealed class MotionDetector
     /// <summary>Größte Änderung eines Hintergrundpixels je Bild (Grauwerte).</summary>
     public const float MaxBackgroundStep = 1f;
 
+    /// <summary>Ab so vielen Regionen über der Mindestfläche in einem Bild gilt Niederschlag (Schnee, Regen).</summary>
+    public const int PrecipitationRegions = 8;
+
+    /// <summary>Mindestfläche, solange Niederschlag erkannt ist (gilt nur, wenn die Empfindlichkeit feiner ist).</summary>
+    public const double PrecipitationMinAreaFraction = 0.005;
+
+    /// <summary>So lange gilt Niederschlag nach dem letzten Bild mit vielen Regionen.</summary>
+    public static readonly TimeSpan PrecipitationHold = TimeSpan.FromSeconds(10);
+
     /// <summary>Aufwärmphase nach Start, Reset oder Lichtwechsel.</summary>
     public static readonly TimeSpan WarmUp = TimeSpan.FromSeconds(3);
 
@@ -69,6 +79,7 @@ public sealed class MotionDetector
 
     private bool _initialized;
     private TimeSpan _warmUpUntil;
+    private TimeSpan _precipitationUntil = TimeSpan.MinValue;
     private bool _active;
     private int _aboveInRow;
     private TimeSpan _lastAbove;
@@ -194,6 +205,7 @@ public sealed class MotionDetector
         Array.Clear(_labelsNow);
         var (largest, minX, minY, maxX, maxY) = FindRegions(minCount);
         var fraction = _evaluated == 0 ? 0 : largest / (double)_evaluated;
+        ApplyPrecipitation(timestamp);
         var (counted, matched) = Evaluate(timestamp >= _warmUpUntil);
         (_previous, _current) = (_current, _previous);
         (_labelsBefore, _labelsNow) = (_labelsNow, _labelsBefore);
@@ -251,6 +263,30 @@ public sealed class MotionDetector
         }
 
         return new MotionFrameResult(_active, fraction, box, transition, false, false);
+    }
+
+    /// <summary>
+    /// Niederschlag (Entscheidung CCTV-F0006 O2): Liegen mindestens <see cref="PrecipitationRegions"/> Regionen über der
+    /// Mindestfläche, gilt für <see cref="PrecipitationHold"/> eine Mindestfläche von wenigstens
+    /// <see cref="PrecipitationMinAreaFraction"/>; kleinere Regionen fallen aus <see cref="_current"/> heraus.
+    /// </summary>
+    private void ApplyPrecipitation(TimeSpan timestamp)
+    {
+        if (_currentCount >= PrecipitationRegions)
+        {
+            _precipitationUntil = timestamp + PrecipitationHold;
+        }
+
+        if (timestamp >= _precipitationUntil || _profile.MinAreaFraction >= PrecipitationMinAreaFraction)
+        {
+            return;
+        }
+
+        var minCount = PrecipitationMinAreaFraction * _evaluated;
+        while (_currentCount > 0 && _current[_currentCount - 1].Count < minCount)
+        {
+            _currentCount--;
+        }
     }
 
     /// <summary>
