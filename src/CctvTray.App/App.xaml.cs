@@ -110,6 +110,8 @@ public partial class App : Application
         menu.CopyLinkRequested += (_, _) => CopyStreamLink();
         menu.SettingsRequested += (_, _) => OpenSettings();
         menu.AutostartToggled += (_, enabled) => SetAutostart(enabled);
+        menu.IsMotionEnabled = () => _settings.Current.Motion.Enabled;
+        menu.MotionToggled += (_, enabled) => SaveMotionEnabled(enabled);
         menu.OpenConfigRequested += (_, _) => OpenConfigFile();
         menu.ReloadConfigRequested += (_, _) => ReloadConfig();
         menu.UpdatesRequested += (_, _) => _ = _updates.CheckAsync(manual: true);
@@ -150,6 +152,7 @@ public partial class App : Application
             StartDevMotion(e.Args);
         }
 
+        _services.GetRequiredService<MotionViewCoordinator>().Start();
         LoadConfig(notifyOnSuccess: false);
         _powerEvents.Start();
         _ = _updates.CheckOnStartupAsync();
@@ -416,6 +419,7 @@ public partial class App : Application
     {
         _powerEvents.Dispose();
         _hotkeys.Dispose();
+        _services.GetRequiredService<MotionViewCoordinator>().Dispose();
         _ = _devServeFolder?.DisposeAsync().AsTask();
         _flyout.Dispose();
         _tray.Dispose();
@@ -442,6 +446,21 @@ public partial class App : Application
             _services.GetRequiredService<MotionMonitorService>().SimulateMissingFfmpeg = true;
         }
 
+        if (args.Contains(DevMode.MotionBusyArgument))
+        {
+            _services.GetRequiredService<FullscreenGuard>().SimulateBusy = true;
+        }
+
+        if (args.Contains(DevMode.MotionPinArgument))
+        {
+            Dispatcher.BeginInvoke(
+                () =>
+                {
+                    _flyout.Show();
+                    _flyout.TogglePin();
+                },
+                DispatcherPriority.ApplicationIdle);
+        }
         var folderIndex = Array.IndexOf(args, DevServeFolder.Argument);
         if (folderIndex < 0 || folderIndex + 1 >= args.Length)
         {
@@ -514,6 +533,14 @@ public partial class App : Application
             case DevMode.MotionResumeArgument:
                 _services.GetRequiredService<MotionMonitorService>().SimulateResume();
                 break;
+            case DevMode.MotionInteractArgument:
+                _services.GetRequiredService<MotionViewCoordinator>().SimulateInteraction();
+                break;
+#if DEBUG
+            case DevMode.MotionCaptureArgument:
+                _ = CaptureMotionAsync();
+                break;
+#endif
             case DevMode.ReloadConfigArgument:
                 ReloadConfig();
                 break;
@@ -641,6 +668,38 @@ public partial class App : Application
             _tray.ShowNotification("Darstellung", ex is InvalidOperationException
                 ? ex.Message
                 : "Die Darstellung konnte nicht gespeichert werden.");
+        }
+    }
+
+#if DEBUG
+    private async Task CaptureMotionAsync()
+    {
+        var path = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_settings.FilePath)!, "motion.png");
+        try
+        {
+            await _flyout.CapturePngAsync(path);
+            _logger.LogInformation("dev-motion-capture: {Path} gespeichert", path);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or System.IO.IOException)
+        {
+            _logger.LogError(ex, "dev-motion-capture fehlgeschlagen");
+        }
+    }
+#endif
+
+    private void SaveMotionEnabled(bool enabled)
+    {
+        try
+        {
+            // Save löst Changed aus; die Bewegungserkennung startet bzw. stoppt daraufhin ihre Pipelines.
+            var current = _settings.Current;
+            _settings.Save(current with { Motion = current.Motion with { Enabled = enabled } });
+            _logger.LogInformation("motion.enabled = {Enabled} gespeichert", enabled);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(ex, "Bewegungserkennung konnte nicht umgeschaltet werden");
+            _tray.ShowNotification("Bewegungserkennung", "Die Einstellung konnte nicht gespeichert werden.");
         }
     }
 

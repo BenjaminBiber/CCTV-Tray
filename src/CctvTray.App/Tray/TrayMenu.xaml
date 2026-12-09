@@ -33,6 +33,9 @@
         <MenuItem x:Name="CurvatureItem" Header="Wölbung &amp; Vignette" IsCheckable="True" Click="OnEffect" />
         <MenuItem x:Name="FlickerItem" Header="Flimmern" IsCheckable="True" Click="OnEffect" />
     </MenuItem>
+    <MenuItem x:Name="MotionItem" Header="Bewegungserkennung" IsCheckable="True" Click="OnMotion">
+        <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE566;" /></MenuItem.Icon>
+    </MenuItem>
     <MenuItem x:Name="SettingsItem" Header="Einstellungen…" Click="OnSettings">
         <MenuItem.Icon><TextBlock Style="{StaticResource Retro.MenuIcon}" Text="&#xE8B8;" /></MenuItem.Icon>
     </MenuItem>

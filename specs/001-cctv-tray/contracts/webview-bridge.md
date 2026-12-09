@@ -27,6 +27,8 @@ Seite: `https://app.cctv.invalid/monitor.html` (Flyout). Der Discovery-Dialog ve
 | `view.toggle` | `{}` | (reserviert, z. B. Hotkey-Erweiterungen) | — |
 | `snapshot.saved` | `{ channel, fileName }` | nach erfolgreichem Schreiben | Blitz + OSD „SNAPSHOT SAVED“ (2 s) |
 | `snapshot.failed` | `{ channel, reason }` | Fehler beim Schreiben | OSD „SNAPSHOT FAILED“ (2 s) |
+| `motion.state` | `{ cameraId, active: bool, box?: {x,y,width,height} }` | Bewegung beginnt/endet (specs/003, nach `ready` für laufende Bewegungen) | Kachel bekommt bzw. verliert die Klasse `motion` (roter Rahmen, blinkendes OSD `MOTION`) |
+| `motion.view` | `{ action: "select"\|"restore", cameraId? }` | `MotionViewPolicy` schaltet um bzw. kehrt nach Ruhe zurück | `select`: vorherige Ansicht merken, Einzelansicht der Kamera; `restore`: gemerkte Ansicht wiederherstellen |
 
 ## Web → Host
 
@@ -39,6 +41,7 @@ Seite: `https://app.cctv.invalid/monitor.html` (Flyout). Der Discovery-Dialog ve
 | `settings.open` | `{}` | Einstellungsdialog öffnen |
 | `cameras.manage` | `{}` | Kameradialog öffnen (Leerzustand-Knopf „NO CAMERAS“) |
 | `flyout.close` | `{}` | Flyout ausblenden (`Esc` im Raster; das Web entscheidet anhand der Ansicht, der Host ignoriert es bei angepinntem Flyout) |
+| `user.interaction` | `{ kind?: "pointer"\|"key"\|"contextmenu" }` | Bedienpause der `MotionViewPolicy` neu starten; das Web sendet höchstens 1 pro Sekunde |
 | `log` | `{ level: "debug"\|"info"\|"warn"\|"error", message, stack? }` | in Serilog schreiben (max. 4 KB pro Nachricht, gekürzt) |
 
 ## Invarianten

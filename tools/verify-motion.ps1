@@ -17,6 +17,11 @@
       D  Globaler Schalter an, Standby (simuliert) stoppt alle Pipelines, Resume startet sie neu.
       E  App hart beenden: das Job-Objekt beendet alle ffmpeg-Prozesse.
       F  Ohne ffmpeg (--dev-motion-no-ffmpeg): Erkennung bleibt aus, Log-Hinweis.
+      G  Nur two-phases, Monitor zu, autoOpen an: öffnet ohne Fokuswechsel (GetForegroundWindow vorher = nachher) in
+         der Einzelansicht, Kachel markiert ≤ 3 s nach dem Ereignis (Screenshot artifacts/motion-marked.png), schließt
+         30 s nach Ende der Markierung wieder.
+      H  still-noise + moving-box, Raster offen und angeheftet (--dev-motion-pin), Bedienung per --dev-motion-interact:
+         nur markiert, kein Umschalten.
 
     Ergebnis: Tabelle auf der Konsole und in artifacts/verify-motion.md; Exit-Code 0, wenn alles erfüllt ist.
 
@@ -85,9 +90,10 @@ $cameras = @($clipNames + 'offline' | ForEach-Object {
     }
 })
 
-function WriteSettings([string]$dir, [bool]$global, [string[]]$off = @()) {
-    foreach ($c in $cameras) { $c.motion.enabled = -not ($off -contains $c.name) }
-    [ordered]@{ schemaVersion = 2; cameras = $cameras; motion = [ordered]@{ enabled = $global } } |
+function WriteSettings([string]$dir, [bool]$global, [string[]]$off = @(), $list = $cameras, [bool]$autoOpen = $false) {
+    foreach ($c in $list) { $c.motion.enabled = -not ($off -contains $c.name) }
+    # A–F prüfen die Erkennung bei geschlossenem Flyout: automatisches Öffnen dort aus.
+    [ordered]@{ schemaVersion = 2; cameras = @($list); motion = [ordered]@{ enabled = $global; autoOpen = $autoOpen } } |
         ConvertTo-Json -Depth 8 | Set-Content -Path (Join-Path $dir 'settings.json') -Encoding UTF8
 }
 
@@ -281,6 +287,71 @@ finally {
     if (-not $app2.HasExited) { Stop-Process -Id $app2.Id -Force -ErrorAction SilentlyContinue }
 }
 
+# ---------------------------------------------------------------- G: Monitor springt auf (two-phases)
+$openHome = NewHome 'open'
+$single = @($cameras | Where-Object { $_.name -eq 'two-phases' })
+WriteSettings $openHome $true @() $single $true
+$env:CCTVTRAY_HOME = $openHome
+$app3 = Start-Process -FilePath $exe -ArgumentList @('--dev-serve-folder', $clips, '--dev-serve-port', $Port) -PassThru
+$env:CCTVTRAY_HOME = $null
+try {
+    $shown = @(WaitLog $openHome 'Flyout shown without activation' 60)
+    Check 'Öffnet ohne Fokuswechsel' ($shown[0] -match 'unverändert True') ([regex]::Match($shown[0], 'Vordergrund .*').Value.Trim())
+    $begin = LogLines $openHome 'Bewegung two-phases: Beginn' | Select-Object -First 1
+    $marked = @(WaitLog $openHome 'monitor: motion on channel=1' 30)
+    $single1 = @(WaitLog $openHome 'monitor: view single channel=1' 30)
+    $ms = ((LogTime $marked[0]) - (LogTime $begin)).TotalMilliseconds
+    # Enthält den ersten Start der WebView, daher ohne Grenze; die Grenze prüft H bei offenem Raster.
+    Check 'Kachel markiert, Einzelansicht' ($single1.Count -ge 1) ('{0:F0} ms von Ereignis bis Markierung (inkl. WebView-Start)' -f $ms)
+    Start-Sleep -Seconds 2
+    $capture = Join-Path $openHome 'motion.png'
+    Signal $openHome '--dev-motion-capture'
+    WaitLog $openHome 'dev-motion-capture: .* gespeichert' 15 | Out-Null
+    Copy-Item $capture (Join-Path $artifacts 'motion-marked.png') -Force
+    Check 'Screenshot' (Test-Path (Join-Path $artifacts 'motion-marked.png')) 'artifacts/motion-marked.png'
+    $ended = @(WaitLog $openHome 'monitor: motion off channel=1' 30)
+    $hidden = @(WaitLog $openHome 'Flyout hidden' 60)
+    $quiet = ((LogTime $hidden[0]) - (LogTime $ended[0])).TotalSeconds
+    Check 'Schließt nach 30 s Ruhe' ([math]::Abs($quiet - 30) -le 2) ('{0:F1} s nach Ende der Markierung' -f $quiet)
+    Signal $openHome '--dev-exit'
+    if (-not $app3.WaitForExit(10000)) { Stop-Process -Id $app3.Id -Force }
+}
+catch {
+    Check 'Monitor springt auf' $false $_.Exception.Message
+}
+finally {
+    if (-not $app3.HasExited) { Stop-Process -Id $app3.Id -Force -ErrorAction SilentlyContinue }
+}
+
+# ---------------------------------------------------------------- H: offenes Raster, Bedienung → nur markieren
+$gridHome = NewHome 'grid'
+$pair = @($cameras | Where-Object { $_.name -in @('still-noise', 'moving-box') })
+WriteSettings $gridHome $true @() $pair $true
+$env:CCTVTRAY_HOME = $gridHome
+$app4 = Start-Process -FilePath $exe -ArgumentList @('--dev-motion-pin', '--dev-serve-folder', $clips, '--dev-serve-port', $Port) -PassThru
+$env:CCTVTRAY_HOME = $null
+try {
+    WaitLog $gridHome 'Flyout-Seite bereit' 60 | Out-Null
+    Signal $gridHome '--dev-motion-interact'
+    $marked = @(WaitLog $gridHome 'monitor: motion on channel=' 60)
+    Signal $gridHome '--dev-motion-interact'
+    Start-Sleep -Seconds 3
+    $switched = LogLines $gridHome 'Bewegung: Ansicht '
+    $views = LogLines $gridHome 'monitor: view single'
+    Check 'Bedienung: nur markiert' ($marked.Count -ge 1 -and $switched.Count -eq 0 -and $views.Count -eq 0) "$($marked.Count) Markierung, $($switched.Count) Umschaltbefehle"
+    $begin = LogLines $gridHome 'Bewegung moving-box: Beginn' | Select-Object -First 1
+    $ms = ((LogTime $marked[0]) - (LogTime $begin)).TotalMilliseconds
+    Check 'Ereignis → Markierung' ($ms -ge 0 -and $ms -le 3000) ('{0:F0} ms (≤ 3000)' -f $ms)
+    Signal $gridHome '--dev-exit'
+    if (-not $app4.WaitForExit(10000)) { Stop-Process -Id $app4.Id -Force }
+}
+catch {
+    Check 'Offenes Raster mit Bedienung' $false $_.Exception.Message
+}
+finally {
+    if (-not $app4.HasExited) { Stop-Process -Id $app4.Id -Force -ErrorAction SilentlyContinue }
+}
+
 $failed = @($results | Where-Object { -not $_.Ok })
 $md = @('| Prüfung | Ergebnis | Detail |', '|---|---|---|') + @($results | ForEach-Object {
     '| {0} | {1} | {2} |' -f $_.Name, $(if ($_.Ok) { 'OK' } else { 'FAIL' }), $_.Detail
@@ -290,7 +361,7 @@ Write-Host ''
 Write-Host $md
 Write-Host ($(if ($failed.Count -eq 0) { 'PASS' } else { "FAIL ($($failed.Count))" }))
 if ($failed.Count -eq 0) {
-    Remove-Item -Recurse -Force $home_, $noHome -ErrorAction SilentlyContinue
+    Remove-Item -Recurse -Force $home_, $noHome, $openHome, $gridHome -ErrorAction SilentlyContinue
 } else {
     Write-Host "Logs: $home_\logs"
 }
