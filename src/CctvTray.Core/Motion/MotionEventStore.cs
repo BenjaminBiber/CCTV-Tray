@@ -169,6 +169,33 @@ public sealed class MotionEventStore
         await RewriteAsync([], cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Löscht ein einzelnes Ereignis samt Bildern, Clip und Spur und entfernt es aus dem Index.</summary>
+    /// <param name="motionEvent">Ereignis.</param>
+    /// <param name="cancellationToken">Abbruch.</param>
+    /// <returns>Abschluss.</returns>
+    public async Task DeleteAsync(MotionEvent motionEvent, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(motionEvent);
+        DeleteFiles(motionEvent);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            // Unter derselben Sperre laden und schreiben, damit keine gleichzeitig angehängte Zeile verloren geht.
+            var remaining = (await LoadCoreAsync(cancellationToken).ConfigureAwait(false)).Where(e => e.Id != motionEvent.Id);
+            var builder = new StringBuilder();
+            foreach (var other in remaining.OrderBy(e => e.StartUtc))
+            {
+                builder.Append(Serialize(other));
+            }
+
+            await _fileSystem.WriteAllTextAsync(IndexPath, builder.ToString(), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <summary>Löscht Bild, Vorschaubild, Clip und Spur eines Ereignisses (fehlende Dateien werden übergangen).</summary>
     /// <param name="motionEvent">Ereignis.</param>
     public void DeleteFiles(MotionEvent motionEvent)

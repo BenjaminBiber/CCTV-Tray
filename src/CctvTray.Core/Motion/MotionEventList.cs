@@ -54,6 +54,20 @@ public static class MotionEventList
         TimeZoneInfo.ConvertTime(startUtc, timeZone ?? TimeZoneInfo.Local)
             .ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture);
 
+    /// <summary>Länge des Clips als <c>m:ss</c>, z. B. <c>0:12</c>; leer ohne Clip.</summary>
+    /// <param name="clipDurationMs">Länge in Millisekunden oder <c>null</c>.</param>
+    /// <returns>Text.</returns>
+    public static string FormatClipLength(long? clipDurationMs)
+    {
+        if (clipDurationMs is not { } ms || ms < 0)
+        {
+            return "";
+        }
+
+        var seconds = (long)Math.Round(ms / 1000.0);
+        return string.Create(CultureInfo.InvariantCulture, $"{seconds / 60}:{seconds % 60:00}");
+    }
+
     /// <summary>Dauer als Text: <c>12 s</c>, <c>3 min 05 s</c>, <c>1 h 02 min</c> oder <see cref="RunningText"/>.</summary>
     /// <param name="startUtc">Beginn.</param>
     /// <param name="endUtc">Ende oder <c>null</c>.</param>
